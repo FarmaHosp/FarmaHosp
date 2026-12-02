@@ -1,11 +1,11 @@
 import express from "express";
-
+const PORT = 3000;
 const app = express();
 
 app.get("/", (req, res) => {
   res.send("API funcionando!");
 });
 
-app.listen(3000, () => {
-  console.log("Essa bagaça vai rodar");
+app.listen(PORT, () => {
+  console.log(`Rodando na porta ${PORT}`);
 });
