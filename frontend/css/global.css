@@ -1,0 +1,141 @@
+:root { /* Variáveis de cor reutilizáveis */
+  --azul: #0b5ed7; /* Cor principal */
+  --azul-escuro: #0a3d91; /* Azul para fundos escuros */
+  --verde: #198754; /* Sucesso */
+  --amarelo: #8a6d00; /* Alerta (texto) */
+  --vermelho: #dc3545; /* Erro */
+  --fundo: #f1f4f9; /* Fundo da página */
+}
+
+* { box-sizing: border-box; } /* Padding e borda entram na largura */
+
+body {
+  margin: 0; /* Remove margem padrão */
+  font-family: Arial, sans-serif; /* Fonte simples */
+  background: var(--fundo); /* Fundo da página */
+  color: #222; /* Cor do texto */
+}
+
+.menu {
+  display: flex; /* Itens lado a lado */
+  flex-wrap: wrap; /* Quebra linha em telas pequenas */
+  justify-content: space-between; /* Logo à esquerda, links à direita */
+  align-items: center; /* Alinha verticalmente */
+  background: #fff; /* Fundo branco */
+  padding: 12px 24px; /* Espaço interno */
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); /* Sombra leve */
+}
+
+.marca { 
+    font-size: 20px; 
+    font-weight: bold; 
+    color: var(--azul); 
+    text-decoration: none; 
+} /* Logo */
+
+.links { 
+    display: flex; 
+    flex-wrap: wrap;
+    gap: 8px; 
+    list-style: none; 
+    margin: 0; 
+    padding: 0; 
+} /* Lista sem marcadores */
+
+.links a {
+  display: block; /* Área de clique maior */
+  padding: 8px 12px; /* Espaço interno */
+  border-radius: 4px; /* Cantos arredondados */
+  color: #333; /* Cor do texto */
+  text-decoration: none; /* Remove sublinhado */
+  font-size: 14px; /* Tamanho da fonte */
+}
+
+.links a:hover { 
+    background: #e9eef7; 
+} /* Realce ao passar o mouse */
+
+.links a.ativo { 
+    background: var(--azul); 
+    color: #fff; 
+} /* Página atual destacada */
+
+.container { 
+    max-width: 1000px; 
+    margin: 0 auto; 
+    padding: 16px; } /* Conteúdo centralizado */
+
+.cartao {
+  background: #fff; /* Fundo branco */
+  border-radius: 8px; /* Cantos arredondados */
+  padding: 16px; /* Espaço interno */
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); /* Sombra leve */
+}
+
+label { 
+    display: flex; 
+    flex-direction: column; 
+    gap: 4px; 
+    font-size: 14px; 
+    font-weight: bold; 
+} /* Rótulo acima do campo */
+
+input, select { 
+    padding: 8px; 
+    border: 1px solid #bbb; 
+    border-radius: 4px; 
+    font-size: 14px; 
+} /* Campos de formulário */
+
+button {
+  background: var(--azul); /* Fundo azul */
+  color: #fff; /* Texto branco */
+  border: none; /* Sem borda */
+  border-radius: 4px; /* Cantos arredondados */
+  padding: 10px 14px; /* Espaço interno */
+  cursor: pointer; /* Mãozinha ao passar o mouse */
+}
+
+button:disabled { 
+    background: #999; 
+    cursor: not-allowed; 
+} /* Botão desativado */
+
+.tabela-rolagem { 
+    overflow-x: auto; 
+} /* Rolagem horizontal no celular */
+
+table { 
+    width: 100%; 
+    border-collapse: collapse;
+ } /* Tabela ocupa toda a largura */
+
+th, td { 
+    padding: 8px; 
+    border-bottom: 1px solid #ddd; 
+    text-align: left; 
+    font-size: 14px; } /* Células */
+
+th { 
+    background: #e9eef7; 
+} /* Fundo do cabeçalho da tabela */
+
+.mensagem { 
+    display: none; 
+    padding: 12px; 
+    border-radius: 6px; 
+    margin-bottom: 16px; 
+    font-weight: bold; 
+} /* Aviso escondido por padrão */
+
+.mensagem.sucesso { 
+    display: block; 
+    background: #d1e7dd; 
+    color: var(--verde); 
+} /* Aviso de sucesso */
+
+.mensagem.erro { 
+    display: block; 
+    background: #f8d7da;
+    color: var(--vermelho); 
+} /* Aviso de erro */
