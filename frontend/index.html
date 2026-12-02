@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Acesse o FarmaHosp, sistema de dispensação de medicamentos hospitalar.">
+  <title>Entrar | FarmaHosp</title>
+  <link rel="icon" href="./img/index/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/index.css">
+</head>
+<body>
+  <main class="login">
+    <section class="login__area-form">
+      <div class="login__conteudo">
+        <a class="marca" href="#" aria-label="FarmaHosp, página inicial">
+          <img class="marca__logo" src="./img/index/logo.svg" alt="" width="38" height="38">
+          <span class="marca__nome">Farma<strong>Hosp</strong></span>
+        </a>
+
+        <header class="cabecalho">
+          <h1 class="cabecalho__titulo">Acesse o FarmaHosp</h1>
+          <p class="cabecalho__texto">Entre com suas credenciais institucionais para gerenciar a dispensação de medicamentos.</p>
+        </header>
+
+        <form class="formulario" id="form-login" novalidate>
+          <div class="campo">
+            <label class="campo__rotulo" for="email">E-mail institucional</label>
+            <input class="campo__entrada" type="email" id="email" name="email" placeholder="nome@hospital.com.br" autocomplete="email" required>
+            <p class="campo__erro" id="erro-email" role="alert"></p>
+          </div>
+
+          <div class="campo">
+            <div class="campo__linha">
+              <label class="campo__rotulo" for="senha">Senha</label>
+            </div>
+            <div class="campo__senha">
+              <input class="campo__entrada" type="password" id="senha" name="senha" placeholder="Digite sua senha" autocomplete="current-password" minlength="8" required>
+              <button class="campo__olho" type="button" id="alternar-senha" aria-label="Mostrar senha" aria-pressed="false"></button>
+            </div>
+            <p class="campo__erro" id="erro-senha" role="alert"></p>
+          </div>
+
+          <button class="botao" type="submit" id="btn-entrar">
+            <span class="botao__texto">Entrar</span>
+          </button>
+
+          <p class="formulario__status" id="status" role="status" aria-live="polite"></p>
+        </form>
+
+        <footer class="rodape">
+          <p class="rodape__aviso">Acesso restrito a profissionais autorizados.</p>
+          <nav class="rodape__links" aria-label="Links legais">
+            <span>© 2026 FarmaHosp</span>
+            <a href="#">Termos</a>
+            <a href="#">Privacidade</a>
+          </nav>
+        </footer>
+      </div>
+    </section>
+
+    <aside class="painel">
+      <img class="painel__imagem" src="./img/index/ilustracao.svg" alt="">
+      <p class="painel__selo">Dispensação segura e rastreável</p>
+      <p class="painel__lema">
+        <span>Medicamento certo.</span>
+        <span>Paciente certo.</span>
+        <span>Hora certa.</span>
+      </p>
+    </aside>
+  </main>
+
+  <script src="./dist/pages/index.js"></script>
+</body>
+</html>
