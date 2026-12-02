@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    /* Ambiente: navegador, carregado via <script type="module"> */
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "types": [],
+
+    /* Estrutura: frontend/src  ->  frontend/dist
+       (mantém models/, services/, pages/ e utils/ dentro de dist/) */
+    "rootDir": "./src",
+    "outDir": "./dist",
+
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+
+    /* Verificações */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+
+    /* Depuração no DevTools */
+    "sourceMap": true,
+    "noEmitOnError": true
+  },
+  "include": ["src/*/.ts"],
+  "exclude": ["dist"]
+}
