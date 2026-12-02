@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FarmaHosp – Dispensação por leito</title>
+  <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
+  <link rel="stylesheet" href="./css/dispensacao.css">
+</head>
+<body>
+
+     <nav class="menu"> <!-- Menu de navegação -->
+    <a class="marca" href="index.html">FarmaHosp</a> <!-- Volta para o início -->
+    <ul class="links">
+      <li><a class="ativo" href="catalogo.html">Catálogo de Fármacos</a></li> <!-- Página atual -->
+      <li><a class="ativo" href="dispensacao.html">Dispensação por Leito</a></li> <!-- Outra página -->
+    </ul>
+  </nav>
+
+  <main class="container-layout">
+    <section id="vitrine" class="vitrine">
+      <h2>Medicamentos Disponíveis</h2>
+      <p>Selecione os medicamentos e informe o leito para dispensação.</p>
+    </section>
+
+    <aside class="carrinho" aria-labelledby="titulo-carrinho">
+      <h2 id="titulo-carrinho">Prescrição</h2>
+        
+        <label class="campo-destaque" for="tipo-medicamento">Setor 
+            <select id="tipo-medicamento" required>
+                <option value="">Selecione o setor</option>
+                <option value="enfermaria">Enfermaria</option>
+                <option value="uti">UTI</option>
+            </select>
+           </label> 
+
+           <label for="leito">Leito
+            <input type="number" id="leito"  min="1" max="5" required autocomplete="off"> 
+                 </label>
+  
+
+      <ul id="lista-carrinho" class="lista-carrinho"></ul>
+
+      <p class="total">Total <strong id="total">R$ 0,00</strong></p>
+
+      <p id="mensagem" class="mensagem" role="status" aria-live="polite"></p>
+
+      <div class="botoes">
+        <button type="button" id="btn-finalizar" class="primario">Finalizar dispensação</button>
+        <button type="button" id="btn-limpar" class="secundario">Limpar</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Gerado pelo comando "npx tsc" a partir de src/main.ts -->
+ <script type="module" src="./dist/pages/dispensacao.js"></script> <!-- Lógica desta página -->
+</body>
+</html>
