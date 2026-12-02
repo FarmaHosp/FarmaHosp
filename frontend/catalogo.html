@@ -14,6 +14,7 @@
     <a class="marca" href="index.html">FarmaHosp</a> <!-- Volta para o início -->
     <ul class="links">
       <li><a class="ativo" href="catalogo.html">Catálogo de Fármacos</a></li> <!-- Página atual -->
+      <li><a href="dispensacao.html">Dispensação por Leito</a></li> <!-- Outra página -->
     </ul>
   </nav>
 
@@ -49,7 +50,7 @@
 
 
           <label>Lote
-            <input id="lote" type="text" placeholder="Ex.: L2026-09" required /> <!-- Código do lote -->
+            <input id="lote" type="text" placeholder="Ex.: L2026F" required /> <!-- Código do lote -->
           </label>
 
           <label>Validade
@@ -73,7 +74,7 @@
         <div class="tabela-rolagem"> <!-- Rolagem horizontal no celular -->
           <table> <!-- Tabela de estoque -->
             <thead>
-              <tr><th>Medicamento</th><th>Lote</th><th>Validade</th><th>Saldo</th><th>Situação</th><th>Excluir</th></tr> <!-- Colunas -->
+              <tr><th>Medicamento</th><th>Lote</th><th>Validade</th><th>Preço Unitário</th><th>Saldo</th><th>Situação</th><th>Excluir</th></tr> <!-- Colunas -->
             </thead>
             <tbody id="tabela-estoque"></tbody> <!-- Preenchido pelo TypeScript -->
           </table>
@@ -90,7 +91,7 @@
           <div class="frasco-corpo"> <!-- Corpo do frasco -->
             <div class="frasco-vidro"></div> <!-- Vidro âmbar com brilho -->
             <div class="rotulo"> <!-- Etiqueta -->
-              <div class="rotulo-topo">FARMAHOSP</div> <!-- Faixa azul da etiqueta -->
+              <div id="rotulo-tipo" class="rotulo-topo">FARMAHOSP</div> <!-- Faixa azul da etiqueta: mostra o tipo escolhido -->
               <span id="rotulo-nome" class="rotulo-nome">Nome do medicamento</span> <!-- Nome digitado -->
               <div class="rotulo-linha"><small>LOTE</small><span id="rotulo-lote">—</span></div> <!-- Lote digitado -->
               <div class="rotulo-linha"><small>VALIDADE</small><span id="rotulo-validade">--/--/----</span></div> <!-- Validade digitada -->
@@ -114,7 +115,6 @@
     <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo"> <!-- Caixa do pop-up -->
       <h3 id="modal-titulo">Excluir medicamento</h3> <!-- Título do pop-up -->
       <p id="modal-texto"></p> <!-- Pergunta de confirmação -->
-      <p class="modal-usuario">Responsável: <strong id="modal-usuario"></strong></p> <!-- Login de quem exclui -->
       <label>Motivo da exclusão
         <textarea id="modal-motivo" rows="3" placeholder="Descreva o motivo da exclusão"></textarea> <!-- Motivo escrito pelo usuário -->
       </label>
@@ -126,6 +126,6 @@
     </div>
   </div>
 
-  <script type="module" src="./dist/pages/catalogo.js"></script> <!-- Lógica desta página -->
+  <script type="module" src="./dist/pages/catalogo.js"></script> <!-- Lógica desta página (gerada pelo tsc) -->
 </body>
 </html>

@@ -51,9 +51,17 @@ body {
   .layout { grid-template-columns: 1fr; } /* Uma coluna só */
 }
 
+.principio-ativo {
+  font-size: 12px; /* ou 0.85em, 0.8rem, etc. */
+  color: #838383;     /* opcional: deixa o texto um pouco mais suave/cinza */
+}
+
+h2{
+    color:#050505
+}
 /* ===== FORMULÁRIO E TABELA ===== */
 .container-cadastro {
-    background: rgb(217, 224, 203);
+    background: #e9eef7;
     border-radius: 8px;
     padding: 12px;
 }
@@ -121,7 +129,7 @@ input {
 
 .btn-lixeira {
     background: transparent;
-    color: var(--vermelho);
+    color: #050505;
     padding: 4px 8px;
     font-size: 16px;
 } /* Botão de lixeira */
@@ -337,39 +345,197 @@ input {
 } /* Palavra "frascos" */
 
 /* ===== SELOS DE SITUAÇÃO (valem para o frasco grande e os pequenos) ===== */
-.estado { position: absolute; z-index: 2; } /* Selo sobre o frasco */
-.estado::before { display: flex; align-items: center; justify-content: center; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35); } /* Círculo do selo */
-.ok .estado::before { content: "👍"; background: #198754; } /* Válido: joinha */
-.alerta .estado::before { content: "⚠"; background: #ffc107; color: #5a4500; } /* Vence em breve: alerta */
-.vencido .estado::before { content: "✖"; background: #dc3545; color: #fff; } /* Vencido: X */
-.vencido .frasco-vidro, .vencido .mini-vidro { filter: brightness(0.35) saturate(0.5); } /* Vidro escuro */
-.vencido .frasco-tampa, .vencido .mini-tampa { filter: brightness(0.6); } /* Tampa mais escura */
-.frasco .estado { top: -14px; right: -16px; } /* Posição do selo grande */
-.frasco .estado::before { width: 56px; height: 56px; font-size: 28px; } /* Tamanho do selo grande */
+.estado { 
+    position: absolute; 
+    z-index: 2; 
+} /* Selo sobre o frasco */
+
+.estado::before { 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    border: 3px solid #fff; 
+    border-radius: 50%; 
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35); 
+} /* Círculo do selo */
+
+.ok .estado::before { 
+    content: "👍"; 
+    background: #198754; 
+} /* Válido: joinha */
+
+.alerta .estado::before { 
+    content: "⚠"; 
+    background: #ffc107; 
+    color: #5a4500; 
+} /* Vence em breve: alerta */
+
+.vencido .estado::before { 
+    content: "✖"; 
+    background: #dc3545; 
+    color: #fff; 
+} /* Vencido: X */
+
+.vencido .frasco-vidro, .vencido .mini-vidro { 
+    filter: brightness(0.35) saturate(0.5); 
+} /* Vidro escuro */
+
+.vencido .frasco-tampa, .vencido .mini-tampa { 
+    filter: brightness(0.6); 
+} /* Tampa mais escura */
+
+.frasco .estado { 
+    top: -14px; right: -16px; 
+} /* Posição do selo grande */
+
+.frasco .estado::before { 
+    width: 56px; 
+    height: 56px; 
+    font-size: 28px; 
+} /* Tamanho do selo grande */
 
 /* ===== PRATELEIRA ===== */
-.prateleira { padding: 20px 12px 0; border-radius: 8px 8px 0 0; background: linear-gradient(180deg, rgba(11, 94, 215, 0.03), rgba(11, 94, 215, 0.12)); } /* Fundo da parede atrás dos frascos */
-.frascos-prateleira { position: relative; z-index: 1; display: flex; justify-content: center; align-items: flex-end; gap: 10px; min-height: 120px; margin-bottom: -4px; } /* Frascos sobre a tábua */
-.tabua-topo { height: 12px; clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, #e2b57a, #c28a47); } /* Superfície vista de cima */
-.tabua-frente { height: 16px; border-radius: 0 0 4px 4px; background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(0, 0, 0, 0.06) 60px 62px), linear-gradient(180deg, #a8712f, #6f4217); box-shadow: 0 10px 12px rgba(0, 0, 0, 0.35); } /* Borda da frente com veios */
+.prateleira { 
+    padding: 20px 12px 0; 
+    border-radius: 8px 8px 0 0; 
+    background: linear-gradient(180deg, rgba(11, 94, 215, 0.03), rgba(11, 94, 215, 0.12)); 
+} /* Fundo da parede atrás dos frascos */
+
+.frascos-prateleira { 
+    position: relative; 
+    z-index: 1; 
+    display: flex; 
+    justify-content: center; 
+    align-items: flex-end; 
+    gap: 10px; 
+    min-height: 120px; 
+    margin-bottom: -4px; 
+} /* Frascos sobre a tábua */
+
+.tabua-topo { 
+    height: 12px; 
+    clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%); 
+    background: linear-gradient(180deg, #e2b57a, #c28a47); 
+} /* Superfície vista de cima */
+
+.tabua-frente { 
+    height: 16px; 
+    border-radius: 0 0 4px 4px; 
+    background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(0, 0, 0, 0.06) 60px 62px), linear-gradient(180deg, #a8712f, #6f4217); 
+    box-shadow: 0 10px 12px rgba(0, 0, 0, 0.35); 
+} /* Borda da frente com veios */
 
 /* ===== FRASCOS PEQUENOS DA PRATELEIRA ===== */
-.mini { position: relative; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; width: 54px; } /* Frasco pequeno */
-.mini::after { content: ""; width: 56px; height: 7px; margin-top: -3px; background: radial-gradient(ellipse, rgba(0, 0, 0, 0.4), transparent 70%); } /* Sombra na tábua */
-.mini-tampa { width: 34px; height: 12px; border-radius: 4px 4px 2px 2px; background: var(--tampa); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); } /* Tampa pequena */
-.mini-corpo { position: relative; display: flex; align-items: center; justify-content: center; width: 52px; height: 68px; } /* Corpo pequeno */
-.mini-vidro { position: absolute; inset: 0; border-radius: 14px 14px 8px 8px; background: var(--vidro); box-shadow: inset 0 5px 6px rgba(255, 225, 160, 0.45), inset 0 -6px 8px rgba(50, 20, 0, 0.5); } /* Vidro pequeno */
-.mini-vidro::before { content: ""; position: absolute; top: 12%; left: 12%; width: 10%; height: 72%; border-radius: 6px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.05)); } /* Reflexo */
-.mini-rotulo { position: relative; z-index: 1; width: 74%; padding: 6px 2px 3px; overflow: hidden; border-top: 5px solid var(--azul); border-radius: 2px; background: #fff; font-size: 7px; text-align: center; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); } /* Etiqueta pequena */
-.mini .estado { top: -8px; right: -6px; } /* Posição do selo pequeno */
-.mini .estado::before { width: 20px; height: 20px; border-width: 2px; font-size: 10px; } /* Tamanho do selo pequeno */
+.mini { 
+    position: relative; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    flex-shrink: 0; 
+    width: 54px; 
+} /* Frasco pequeno */
+
+.mini::after { 
+    content: ""; 
+    width: 56px; 
+    height: 7px; 
+    margin-top: -3px; 
+    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.4), transparent 70%); 
+} /* Sombra na tábua */
+
+.mini-tampa { 
+    width: 34px; 
+    height: 12px; 
+    border-radius: 4px 4px 2px 2px; 
+    background: var(--tampa); 
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); 
+} /* Tampa pequena */
+
+.mini-corpo { 
+    position: relative; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    width: 52px; 
+    height: 68px; 
+} /* Corpo pequeno */
+
+.mini-vidro { 
+    position: absolute; 
+    inset: 0; 
+    border-radius: 14px 14px 8px 8px; 
+    background: var(--vidro); 
+    box-shadow: inset 0 5px 6px rgba(255, 225, 160, 0.45), inset 0 -6px 8px rgba(50, 20, 0, 0.5); 
+} /* Vidro pequeno */
+
+.mini-vidro::before { 
+    content: ""; 
+    position: absolute; 
+    top: 12%; 
+    left: 12%; 
+    width: 10%; 
+    height: 72%; 
+    border-radius: 6px; 
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.05)); 
+} /* Reflexo */
+
+.mini-rotulo { 
+    position: relative; 
+    z-index: 1; 
+    width: 74%; 
+    padding: 6px 2px 3px; 
+    overflow: hidden; 
+    border-top: 5px solid var(--azul); 
+    border-radius: 2px; 
+    background: #fff; 
+    font-size: 7px; 
+    text-align: center; 
+    text-overflow: ellipsis; 
+    white-space: nowrap; 
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); 
+} /* Etiqueta pequena */
+
+.mini .estado { 
+    top: -8px; 
+    right: -6px; 
+} /* Posição do selo pequeno */
+
+.mini .estado::before { 
+    width: 20px; 
+    height: 20px; 
+    border-width: 2px; 
+    font-size: 10px; 
+} /* Tamanho do selo pequeno */
 
 /* ===== ANIMAÇÕES ===== */
-@keyframes balancar { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } } /* Giro leve de um lado para o outro */
-.frasco.girando { animation: balancar 0.8s ease-in-out infinite alternate; } /* Repete enquanto carrega */
-@keyframes guardar { from { transform: translateY(0) scale(1); opacity: 1; } to { transform: translateY(var(--queda, 300px)) scale(0.25); opacity: 0; } } /* Desce até a prateleira (distância calculada no TypeScript) */
-.frasco.guardando { animation: guardar 0.9s ease-in forwards; } /* Executa uma vez e mantém o final */
-@keyframes surgir { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: none; } } /* Novo frasco aparece */
-.frasco.surgindo { animation: surgir 0.5s ease-out; } /* Executa uma vez */
-@keyframes entrar { 0% { transform: scale(0) translateY(-30px); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } } /* Frasco pousa na prateleira */
-.mini.entrando { animation: entrar 0.5s ease-out; } /* Executa uma vez */
+@keyframes balancar { 
+    from { transform: rotate(-8deg); } to { transform: rotate(8deg); } 
+} /* Giro leve de um lado para o outro */
+
+.frasco.girando { 
+    animation: balancar 0.8s ease-in-out infinite alternate; 
+} /* Repete enquanto carrega */
+
+@keyframes guardar { 
+    from { transform: translateY(0) scale(1); opacity: 1; } to { transform: translateY(var(--queda, 300px)) scale(0.25); opacity: 0; } 
+} /* Desce até a prateleira (distância calculada no TypeScript) */
+
+.frasco.guardando { 
+    animation: guardar 0.9s ease-in forwards; 
+} /* Executa uma vez e mantém o final */
+
+@keyframes surgir { 
+    from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: none; } 
+} /* Novo frasco aparece */
+
+.frasco.surgindo { 
+    animation: surgir 0.5s ease-out; 
+} /* Executa uma vez */
+
+@keyframes entrar { 
+    0% { transform: scale(0) translateY(-30px); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } 
+} /* Frasco pousa na prateleira */
+
+.mini.entrando { 
+    animation: entrar 0.5s ease-out; 
+} /* Executa uma vez */
