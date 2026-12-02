@@ -1,6 +1,9 @@
 import express from "express";
 import cors from "cors";
 import { pool } from "./database/db";
+import {inicializarBanco} from "./database/initDatabase";
+import medicamentoRouter from "./modules/medicamentos/medicamento.route"
+
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -12,16 +15,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Rota de teste
-app.get("/", (req, res) => {
-  res.send("API FarmaHosp funcionando!");
-});
-
-// Testa a conexão com o PostgreSQL ao subir o servidor
-pool.query("SELECT NOW()")
-  .then(() => console.log("✅ Conectado ao PostgreSQL com sucesso!"))
-  .catch((err) => console.error("❌ Erro ao conectar no PostgreSQL:", err));
+app.use("/medicamentos", medicamentoRouter);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor rodando na porta ${PORT}`);
 });
+
+//Função que inicializa as tabelas no banco de dados
+async function scriptStarterdDatabase() {
+  await inicializarBanco();
+}
