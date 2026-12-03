@@ -4,20 +4,36 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FarmaHosp – Dispensação por leito</title>
+  <link rel="icon" href="./img/index/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
   <link rel="stylesheet" href="./css/dispensacao.css">
+  <link rel="stylesheet" href="./css/funcionalidades.css">
 </head>
 <body>
+<body>
+  <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
 
-     <nav class="menu"> <!-- Menu de navegação -->
-    <a class="marca" href="index.html">FarmaHosp</a> <!-- Volta para o início -->
-    <ul class="links">
-      <li><a class="ativo" href="catalogo.html">Catálogo de Fármacos</a></li> <!-- Página atual -->
-      <li><a class="ativo" href="dispensacao.html">Dispensação por Leito</a></li> <!-- Outra página -->
-    </ul>
-  </nav>
+  <header class="topo">
+    <div class="topo__interno">
+      <a class="marca" href="./dispensacao.html" aria-label="FarmaHosp, página inicial">
+        <img class="marca__logo" src="./img/index/logo.svg" alt="" width="36" height="36">
+        <span class="marca__nome">Farma<strong>Hosp</strong></span>
+      </a>
 
-  <main class="container-layout">
+      <button class="topo__botao-menu" type="button" id="botao-menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal"></button>
+
+      <nav class="menu" id="menu-principal" aria-label="Navegação principal">
+        <ul class="menu__lista">
+          <li><a class="menu__link" href="./dispensacao.html" aria-current="page">Dispensação</a></li>
+          <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
+          <li><a class="menu__link" href="./historico.html">Histórico</a></li>
+        </ul>
+        <a class="menu__sair" href="./index.html">Sair</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container-layout conteudo">
     <section id="vitrine" class="vitrine">
       <h2>Medicamentos Disponíveis</h2>
       <p>Selecione os medicamentos e informe o leito para dispensação.</p>
@@ -52,7 +68,20 @@
     </aside>
   </main>
 
+<footer class="rodape-site">
+    <div class="rodape-site__interno">
+      <p class="rodape-site__marca">
+        <img src="./img/index/logo.svg" alt="" width="22" height="22">
+        <span>© 2026 FarmaHosp. Acesso restrito a profissionais autorizados.</span>
+      </p>
+      <nav class="rodape-site__links" aria-label="Links legais">
+        <a href="#">Termos</a>
+        <a href="#">Privacidade</a>
+      </nav>
+    </div>
+  </footer>
   <!-- Gerado pelo comando "npx tsc" a partir de src/main.ts -->
  <script type="module" src="./dist/pages/dispensacao.js"></script> <!-- Lógica desta página -->
+ <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->
 </body>
 </html>

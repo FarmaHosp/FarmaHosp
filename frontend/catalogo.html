@@ -4,18 +4,33 @@
   <meta charset="UTF-8" /> <!-- Aceita acentos -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Adapta ao celular -->
   <title>FarmaHosp - Catálogo de Fármacos</title> <!-- Título da aba -->
+  <link rel="icon" href="./img/index/logo.svg" type="image/svg+xml">
    <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
   <link rel="stylesheet" href="./css/catalogo.css" /> <!-- Estilos desta página -->
+  <link rel="stylesheet" href="./css/funcionalidades.css">
 </head>
 <body> <!-- Conteúdo visível -->
 
 
-  <nav class="menu"> <!-- Menu de navegação -->
-    <a class="marca" href="index.html">FarmaHosp</a> <!-- Volta para o início -->
-    <ul class="links">
-      <li><a class="ativo" href="catalogo.html">Catálogo de Fármacos</a></li> <!-- Página atual -->
-    </ul>
-  </nav>
+  <header class="topo">
+    <div class="topo__interno">
+      <a class="marca" href="./dispensacao.html" aria-label="FarmaHosp, página inicial">
+        <img class="marca__logo" src="./img/index/logo.svg" alt="" width="36" height="36">
+        <span class="marca__nome">Farma<strong>Hosp</strong></span>
+      </a>
+
+      <button class="topo__botao-menu" type="button" id="botao-menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal"></button>
+
+      <nav class="menu" id="menu-principal" aria-label="Navegação principal">
+        <ul class="menu__lista">
+          <li><a class="menu__link" href="./dispensacao.html">Dispensação</a></li>
+          <li><a class="menu__link" href="./catalogo.html" aria-current="page">Catálogo</a></li>
+          <li><a class="menu__link" href="./historico.html">Histórico</a></li>
+        </ul>
+        <a class="menu__sair" href="./index.html">Sair</a>
+      </nav>
+    </div>
+  </header>
 
   <main class="container layout"> <!-- Área principal: duas colunas que ocupam a tela -->
 
@@ -126,6 +141,19 @@
     </div>
   </div>
 
+  <footer class="rodape-site">
+    <div class="rodape-site__interno">
+      <p class="rodape-site__marca">
+        <img src="./img/index/logo.svg" alt="" width="22" height="22">
+        <span>© 2026 FarmaHosp. Acesso restrito a profissionais autorizados.</span>
+      </p>
+      <nav class="rodape-site__links" aria-label="Links legais">
+        <a href="#">Termos</a>
+        <a href="#">Privacidade</a>
+      </nav>
+    </div>
+  </footer>
   <script type="module" src="./dist/pages/catalogo.js"></script> <!-- Lógica desta página -->
+  <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->
 </body>
 </html>
