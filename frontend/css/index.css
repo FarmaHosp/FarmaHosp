@@ -1,4 +1,6 @@
 :root {
+  --farma: rgb(177, 0, 0);
+  --hosp: rgb(0, 140, 255);
   --primaria: #0b7a75;
   --primaria-escura: #085e5a;
   --primaria-clara: #e3f4f1;
@@ -94,10 +96,11 @@ p {
   font-size: 1.45rem;
   font-weight: 500;
   letter-spacing: -0.01em;
+  color: var(--farma);
 }
 
 .marca__nome strong {
-  color: var(--primaria);
+  color: var(--hosp);
   font-weight: 800;
 }
 
@@ -273,7 +276,7 @@ p {
   margin-top: 0.4rem;
   border: none;
   border-radius: 999px;
-  background: var(--primaria);
+  background: var(--farma);
   color: var(--branco);
   font-family: var(--fonte-titulo);
   font-size: 1.02rem;

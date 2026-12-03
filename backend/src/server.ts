@@ -4,6 +4,7 @@ import { pool } from "./database/db";
 import {inicializarBanco} from "./database/initDatabase";
 import medicamentoRouter from "./modules/medicamentos/medicamento.route"
 import funcionarioRouter from "./modules/funcionarios/funcionario.route";
+import { dispensacaoRouter } from "./modules/dispensacoes/dispensacao.route.js";
 
 import dotenv from 'dotenv';
 
@@ -15,6 +16,7 @@ const app = express();
 // Middlewares essenciais
 app.use(cors());
 app.use(express.json());
+app.use("/dispensacoes", dispensacaoRouter);
 
 app.use("/medicamentos", medicamentoRouter);
 

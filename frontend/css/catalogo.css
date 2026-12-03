@@ -1,3 +1,4 @@
+
 /* ===== CORES E TEXTURAS REUTILIZADAS ===== */
 :root {
   --vidro: linear-gradient(90deg, #6e3505 0%, #c9791a 10%, #f2b552 28%, #e69a2e 55%, #b8650f 85%, #5e2c03 100%); /* Vidro âmbar com efeito cilíndrico */
@@ -5,11 +6,6 @@
 }
 
 /* ===== LAYOUT: A PÁGINA OCUPA A TELA INTEIRA ===== */
-body {
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-} /* Corpo em coluna com a altura da tela */
 
 .layout {
     flex: 1;
@@ -539,3 +535,4 @@ input {
 .mini.entrando { 
     animation: entrar 0.5s ease-out; 
 } /* Executa uma vez */
+

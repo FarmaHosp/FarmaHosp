@@ -1,0 +1,84 @@
+<!DOCTYPE html> <!-- Documento HTML5 -->
+<html lang="pt-BR"> <!-- Idioma da página -->
+<head> <!-- Cabeçalho técnico -->
+  <meta charset="UTF-8" /> <!-- Aceita acentos -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Adapta ao celular -->
+  <title>Início</title> <!-- Título da aba -->
+  <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
+   <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
+  <link rel="stylesheet" href="./css/inicio.css" /> <!-- Estilos desta página -->
+  <link rel="stylesheet" href="./css/funcionalidades.css">
+</head>
+<body> <!-- Conteúdo visível -->
+<header class="cabecalho">
+    <div class="cabecalho__container">
+      <!-- Marca / Logo -->
+      <a class="marca" href="./inicio.html">
+        <img src="./img/index/favicon-arredondado.png" alt="Logo FarmaHosp" class="marca__logo" width="36" height="36">
+        <span class="marca__nome">Farma<strong>Hosp</strong></span>
+      </a>
+
+      <!-- Navegação -->
+      <nav class="menu" aria-label="Navegação principal">
+        <ul class="menu__lista">
+          <li><a class="menu__link" href="./inicio.html" aria-current="page">Início</a></li>
+          <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
+          <li><a class="menu__link" href="./dispensacao.html">Dispensação</a></li>
+          <li><a class="menu__link" href="./historico.html">Histórico</a></li>
+        </ul>
+
+        <a href="./index.html" class="btn-sair">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          Sair
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="conteudo-principal">
+    <section class="metricas" aria-label="Indicadores principais">
+      <article class="kpi kpi--verde">
+        <span class="kpi__rotulo">Itens em estoque</span>
+        <strong class="kpi__valor">1.248</strong>
+        <span class="kpi__rodape kpi__rodape--positivo">8,4% este mês</span>
+      </article>
+
+      <article class="kpi kpi--ambar">
+        <span class="kpi__rotulo">Alertas de validade</span>
+        <strong class="kpi__valor">03</strong>
+        <span class="kpi__rodape">Requerem revisão</span>
+      </article>
+
+      <article class="kpi kpi--vermelho">
+        <span class="kpi__rotulo">Dispensações hoje</span>
+        <strong class="kpi__valor">28</strong>
+        <span class="kpi__rodape kpi__rodape--positivo">12% vs. ontem</span>
+      </article>
+
+      <article class="kpi kpi--azul">
+        <span class="kpi__rotulo">Lotes ativos</span>
+        <strong class="kpi__valor">42</strong>
+        <span class="kpi__rodape">5 categorias</span>
+      </article>
+    </section>
+  </main>
+
+
+  <footer class="rodape-site">
+    <div class="rodape-site__interno">
+      <p class="rodape-site__marca">
+        <img src="./img/index/favicon-arredondado.png" alt="" width="22" height="22">
+        <span>© 2026 FarmaHosp. Acesso restrito a profissionais autorizados.</span>
+      </p>
+      <nav class="rodape-site__links" aria-label="Links legais">
+        <a href="#">Termos</a>
+        <a href="#">Privacidade</a>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="./dist/pages/catalogo.js"></script> <!-- Lógica desta página -->
+  <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->

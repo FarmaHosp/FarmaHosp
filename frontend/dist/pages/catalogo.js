@@ -1,9 +1,11 @@
+"use strict";
 // ============================================================
 // catalogo.ts - Página "Catálogo de Fármacos" (FarmaHosp)
 // Responsável por: consumir a API (ou dados mockados em memória),
 // listar os medicamentos, espelhar os campos no frasco,
 // animar o cadastro e excluir com motivo.
 // ============================================================
+Object.defineProperty(exports, "__esModule", { value: true });
 // Alterna entre dados mockados em memória (true) e a API real (false)
 const USAR_MOCK = true;
 // Endereço da API de medicamentos (ajuste a porta/rota conforme o seu back-end)
@@ -68,9 +70,9 @@ const medicamentosMock = [
     },
 ];
 // Cópia mutável usada durante a sessão de testes em memória
-let estoqueMock = medicamentosMock.map((m) => (Object.assign({}, m)));
+let estoqueMock = medicamentosMock.map((m) => ({ ...m }));
 // Controla o próximo ID gerado ao cadastrar no mock
-let proximoIdMock = estoqueMock.reduce((maior, item) => { var _a; return Math.max(maior, (_a = item.id) !== null && _a !== void 0 ? _a : 0); }, 0) + 1;
+let proximoIdMock = estoqueMock.reduce((maior, item) => Math.max(maior, item.id ?? 0), 0) + 1;
 // Busca um elemento pelo id e avisa com clareza se ele não existir no HTML
 function obter(id) {
     // Procura o elemento no documento
@@ -173,9 +175,8 @@ campoNome.addEventListener("input", () => {
 });
 // Tipo escolhido -> faixa azul do rótulo (sem tipo escolhido, mostra o nome do sistema)
 function atualizarFaixaTipo() {
-    var _a;
     // Procura o texto do tipo; se não houver, usa FARMAHOSP
-    rotuloTipo.textContent = (_a = NOMES_TIPO[campoTipo.value]) !== null && _a !== void 0 ? _a : "FARMAHOSP";
+    rotuloTipo.textContent = NOMES_TIPO[campoTipo.value] ?? "FARMAHOSP";
 }
 // Ao trocar o tipo, atualiza a faixa
 campoTipo.addEventListener("change", atualizarFaixaTipo);
@@ -306,7 +307,7 @@ function simularLatencia(ms = 250) {
 async function buscarMedicamentos() {
     if (USAR_MOCK) {
         await simularLatencia(150);
-        return estoqueMock.map((m) => (Object.assign({}, m)));
+        return estoqueMock.map((m) => ({ ...m }));
     }
     // Faz a requisição
     const resposta = await fetch(API_URL);
@@ -320,7 +321,10 @@ async function buscarMedicamentos() {
 async function enviarMedicamento(dados) {
     if (USAR_MOCK) {
         await simularLatencia(300);
-        estoqueMock.push(Object.assign(Object.assign({}, dados), { id: proximoIdMock++ }));
+        estoqueMock.push({
+            ...dados,
+            id: proximoIdMock++,
+        });
         return;
     }
     // Envia os dados em JSON
@@ -422,7 +426,7 @@ function desenharTabela(lista) {
 async function carregarCatalogo(animarUltimo = false) {
     try {
         // Busca os dados e garante a ordem do mais antigo para o mais novo
-        const lista = (await buscarMedicamentos()).sort((a, b) => { var _a, _b; return ((_a = a.id) !== null && _a !== void 0 ? _a : 0) - ((_b = b.id) !== null && _b !== void 0 ? _b : 0); });
+        const lista = (await buscarMedicamentos()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
         // Atualiza a tabela
         desenharTabela(lista);
         // Atualiza a prateleira
@@ -549,4 +553,3 @@ formulario.addEventListener("submit", async (evento) => {
 // ---------- Início ----------
 // Ao abrir a página, carrega a lista de medicamentos da API (ou do mock)
 carregarCatalogo();
-export {};
