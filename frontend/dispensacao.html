@@ -1,34 +1,41 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FarmaHosp – Dispensação por leito</title>
-  <link rel="icon" href="./img/index/logo.svg" type="image/svg+xml">
+<!DOCTYPE html> <!-- Documento HTML5 -->
+<html lang="pt-BR"> <!-- Idioma da página -->
+<head> <!-- Cabeçalho técnico -->
+  <meta charset="UTF-8" /> <!-- Aceita acentos -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Adapta ao celular -->
+  <title>Dispensação de Fármacos</title> <!-- Título da aba -->
+  <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
   <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
-  <link rel="stylesheet" href="./css/dispensacao.css">
+  <link rel="stylesheet" href="./css/dispensacao.css" /> <!-- Estilos desta página -->
   <link rel="stylesheet" href="./css/funcionalidades.css">
 </head>
-<body>
-<body>
-  <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
-
-  <header class="topo">
-    <div class="topo__interno">
-      <a class="marca" href="./dispensacao.html" aria-label="FarmaHosp, página inicial">
-        <img class="marca__logo" src="./img/index/logo.svg" alt="" width="36" height="36">
+<body> <!-- Conteúdo visível -->
+<header class="cabecalho">
+    <div class="cabecalho__container">
+      <!-- Marca / Logo -->
+      <a class="marca" href="./inicio.html">
+        <!-- Ajuste o caminho se a imagem estiver em outra pasta (ex.: ../img/index/logo2.jpg ou outro nome/extensão) -->
+        <img src="./img/index/favicon-arredondado.png" alt="Logo FarmaHosp" class="marca__logo" width="36" height="36">
         <span class="marca__nome">Farma<strong>Hosp</strong></span>
       </a>
 
-      <button class="topo__botao-menu" type="button" id="botao-menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal"></button>
-
-      <nav class="menu" id="menu-principal" aria-label="Navegação principal">
+      <!-- Navegação -->
+      <nav class="menu" aria-label="Navegação principal">
         <ul class="menu__lista">
-          <li><a class="menu__link" href="./dispensacao.html" aria-current="page">Dispensação</a></li>
+          <li><a class="menu__link" href="./inicio.html" aria-current="page">Início</a></li>
           <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
+          <li><a class="menu__link" href="./dispensacao.html">Dispensação</a></li>
           <li><a class="menu__link" href="./historico.html">Histórico</a></li>
         </ul>
-        <a class="menu__sair" href="./index.html">Sair</a>
+
+        <a href="./index.html" class="btn-sair">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          Sair
+        </a>
       </nav>
     </div>
   </header>
@@ -71,7 +78,7 @@
 <footer class="rodape-site">
     <div class="rodape-site__interno">
       <p class="rodape-site__marca">
-        <img src="./img/index/logo.svg" alt="" width="22" height="22">
+        <img src="./img/index/favicon-arredondado.png" alt="" width="22" height="22">
         <span>© 2026 FarmaHosp. Acesso restrito a profissionais autorizados.</span>
       </p>
       <nav class="rodape-site__links" aria-label="Links legais">

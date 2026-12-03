@@ -141,7 +141,7 @@ p {
   color: var(--primaria);
 }
 
-.menu__link[aria-current='page'] {
+.topo .menu__link[aria-current='page'] {
   background: var(--primaria);
   color: var(--branco);
 }
