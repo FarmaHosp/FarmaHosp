@@ -19,6 +19,7 @@ app.use(express.json());
 app.use("/dispensacoes", dispensacaoRouter);
 
 app.use("/medicamentos", medicamentoRouter);
+
 app.use("/funcionarios", funcionarioRouter)
 
 app.listen(PORT, () => {
