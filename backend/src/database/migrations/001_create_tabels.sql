@@ -28,3 +28,7 @@ CREATE TABLE IF NOT EXISTS funcionarios (
     matricula VARCHAR(100) NOT NULL UNIQUE,
     senha VARCHAR(80) NOT NULL
 );
+
+-- adicionando na tabela dispensacoes
+ALTER TABLE dispensacoes
+ADD COLUMN IF NOT EXISTS funcionario_id INTEGER REFERENCES funcionarios(id);
