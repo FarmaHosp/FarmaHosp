@@ -70,7 +70,7 @@ medicamentoRouter.delete("/:id", async (req, resp) => {
     const id = Number(req.params.id);
     let medicamento = await repository.buscarPorId(id);
     if (!medicamento) {
-        resp.status(202).send();
+        resp.status(404).send();
     }
     else {
         await repository.deletar(Number(req.params.id));
