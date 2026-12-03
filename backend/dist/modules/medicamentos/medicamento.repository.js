@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.listar = listar;
 exports.buscarPorId = buscarPorId;
+exports.buscarPorNome = buscarPorNome;
 exports.salvar = salvar;
 exports.editar = editar;
 exports.deletar = deletar;
@@ -15,6 +16,11 @@ async function listar() {
 async function buscarPorId(id) {
     const result = await db_js_1.pool.query("SELECT * FROM medicamentos WHERE id = $1", [id]);
     return result.rows[0] ?? null;
+}
+//buscar medicamento por nome
+async function buscarPorNome(nome) {
+    const result = await db_js_1.pool.query("SELECT * FROM medicamentos WHERE nome ILIKE $1", [`%${nome}%`]);
+    return result.rows;
 }
 //salvar medicamentos
 async function salvar(nome, lote, validade, preco, estoque) {
