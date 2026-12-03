@@ -71,3 +71,12 @@ INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco
 -- Dispensação 5 (CC-SALA02 = R$ 89,70)
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (5, 14, 2, 29.90);
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (5, 12, 1, 19.80);
+
+
+
+-- Dados iniciais dos farmacêuticos para testes de autenticação no sistema
+INSERT INTO funcionarios (nome, matricula, senha) VALUES
+('Ana Paula Costa', 'FARM001', '123456'),
+('Carlos Eduardo Mendes', 'FARM002', '654321'),
+('Mariana Rocha Silva', 'FARM003', 'farm123')
+ON CONFLICT (matricula) DO NOTHING;
