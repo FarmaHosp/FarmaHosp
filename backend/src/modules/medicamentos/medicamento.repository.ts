@@ -13,6 +13,12 @@ export async function buscarPorId(id: number): Promise<Medicamento> {
     return result.rows[0] ?? null;
 }
 
+//buscar medicamento por nome
+export async function buscarPorNome(nome: string): Promise<Medicamento[]> {
+    const result = await pool.query("SELECT * FROM medicamentos WHERE nome ILIKE $1", [`%${nome}%`]);
+    return result.rows;
+}
+
 //salvar medicamentos
 export async function salvar(nome: string, lote: string, validade: Date, preco: number, estoque: number): Promise<Medicamento> {
     const resul = await pool.query("INSERT INTO medicamentos (nome, lote, validade, preco, estoque) VALUES ($1, $2, $3, $4, $5)", [nome, lote, validade, preco, estoque]);

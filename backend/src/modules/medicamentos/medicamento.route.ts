@@ -31,11 +31,24 @@ medicamentoRouter.put("/:id", async (req, resp) => {
     }
 });
 
+//Buscar por nome
+medicamentoRouter.get("/buscar", async (req, resp) => {
+   const medicamentos = await repository.buscarPorNome(req.query.nome as string);
+   return resp.json(medicamentos);
+});
+
 // Buscar por id
 medicamentoRouter.get("/:id", async (req, resp) => {
-   const medicamento = await repository.buscarPorId(Number(req.params.id));
+    const id = Number(req.params.id) as number;
+   const medicamento = await repository.buscarPorId(id);
+
+   if (isNaN(id)) {
+      return resp.status(400).json({
+         erro: "ID inválido"
+      });
+   }
    return resp.json(medicamento);
-})
+});
 
 // Apagar passando id
 medicamentoRouter.delete("/:id", async (req, resp) => {
@@ -48,6 +61,6 @@ medicamentoRouter.delete("/:id", async (req, resp) => {
         await repository.deletar(Number(req.params.id));
         resp.status(200).send();
     }
-})
+});
 
 export default medicamentoRouter;
