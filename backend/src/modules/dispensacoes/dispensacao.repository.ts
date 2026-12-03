@@ -90,5 +90,29 @@ export const dispensacaoRepository = {
 
     const result = await pool.query(query);
     return result.rows;
+  },
+
+  async listarPorMatricula(matricula: string): Promise<HistoricoDispensacao[]> {
+    const query = `
+      SELECT 
+        d.id AS dispensacao_id,
+        d.leito,
+        TO_CHAR(d.criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS data_hora,
+        f.nome AS funcionario_nome,
+        f.matricula AS funcionario_matricula,
+        m.nome AS medicamento_nome,
+        di.quantidade,
+        di.preco_unitario,
+        d.valor_total
+      FROM dispensacoes d
+      INNER JOIN funcionarios f ON f.id = d.funcionario_id
+      INNER JOIN dispensacao_itens di ON di.dispensacao_id = d.id
+      INNER JOIN medicamentos m ON m.id = di.medicamento_id
+      WHERE f.matricula = $1
+      ORDER BY d.criado_em DESC
+    `;
+
+    const result = await pool.query(query, [matricula]);
+    return result.rows;
   }
 };

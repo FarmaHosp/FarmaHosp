@@ -34,3 +34,12 @@ dispensacaoRouter.get("/", async (_req, res) => {
     return res.status(500).json({ erro: "Erro ao buscar histórico de dispensações." });
   }
 });
+
+dispensacaoRouter.get("/funcionario/:matricula", async (req, res) => {
+  try {
+    const historico = await dispensacaoRepository.listarPorMatricula(req.params.matricula);
+    return res.status(200).json(historico);
+  } catch (erro) {
+    return res.status(500).json({ erro: "Erro ao buscar histórico do funcionário." });
+  }
+});

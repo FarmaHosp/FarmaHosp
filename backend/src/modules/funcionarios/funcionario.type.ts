@@ -3,6 +3,7 @@ export interface Funcionario {
     nome: string;
     matricula: string;
     senha: string;
+    ativo: boolean;
 }
 
 export interface LoginDTO {

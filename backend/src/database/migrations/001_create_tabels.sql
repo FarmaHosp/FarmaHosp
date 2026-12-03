@@ -26,9 +26,12 @@ CREATE TABLE IF NOT EXISTS funcionarios (
     id SERIAL PRIMARY KEY,
     nome VARCHAR(150) NOT NULL,
     matricula VARCHAR(100) NOT NULL UNIQUE,
+    ativo BOOLEAN DEFAULT TRUE,
     senha VARCHAR(80) NOT NULL
 );
 
 -- adicionando na tabela dispensacoes
 ALTER TABLE dispensacoes
 ADD COLUMN IF NOT EXISTS funcionario_id INTEGER REFERENCES funcionarios(id);
+
+ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ativo BOOLEAN DEFAULT TRUE;
