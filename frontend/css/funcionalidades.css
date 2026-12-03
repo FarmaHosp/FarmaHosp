@@ -1,13 +1,15 @@
 :root {
-  --primaria: #0b7a75;
-  --primaria-escura: #085e5a;
-  --primaria-clara: #e3f4f1;
+  --farma: rgb(177, 0, 0);
+  --hosp: rgb(0, 140, 255);
+  --primaria: #7a0b0b;
+  --primaria-escura: #5e0808;
+  --primaria-clara: #f4e3e3;
   --tinta: #0f2e33;
   --texto-suave: #52676b;
-  --texto-fraco: #7b8d90;
   --linha: #d3e2e0;
-  --fundo-app: #f4f8f7;
   --branco: #ffffff;
+  --erro: #c62828;
+  --erro-fundo: #fdf1f0;
 
   --fonte-titulo: 'Figtree', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --fonte-corpo: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -141,7 +143,7 @@ p {
   color: var(--primaria);
 }
 
-.topo .menu__link[aria-current='page'] {
+.menu__link[aria-current='page'] {
   background: var(--primaria);
   color: var(--branco);
 }
