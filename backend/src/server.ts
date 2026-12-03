@@ -3,6 +3,7 @@ import cors from "cors";
 import { pool } from "./database/db";
 import {inicializarBanco} from "./database/initDatabase";
 import medicamentoRouter from "./modules/medicamentos/medicamento.route"
+import funcionarioRouter from "./modules/funcionarios/funcionario.route";
 
 import dotenv from 'dotenv';
 
@@ -16,6 +17,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/medicamentos", medicamentoRouter);
+app.use("/funcionarios", funcionarioRouter)
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor rodando na porta ${PORT}`);
@@ -25,3 +27,5 @@ app.listen(PORT, () => {
 async function scriptStarterdDatabase() {
   await inicializarBanco();
 }
+
+scriptStarterdDatabase();
