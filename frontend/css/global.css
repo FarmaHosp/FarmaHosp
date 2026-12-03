@@ -1,3 +1,169 @@
+/* ===== CABEÇALHO (idêntico ao de inicio.css) ===== */
+.cabecalho {
+  /* Variáveis só valem dentro do cabeçalho, para não afetar o resto da página */
+  --farma: rgb(177, 0, 0);
+  --hosp: rgb(0, 140, 255);
+  --primaria: #7a0b0b;
+  --primaria-escura: #5e0808;
+  --primaria-clara: #f4e3e3;
+  --tinta: #0f2e33;
+  --texto-suave: #52676b;
+  --linha: #d3e2e0;
+  --branco: #ffffff;
+  --erro: #c62828;
+  --erro-fundo: #fdf1f0;
+
+  
+  --fonte-corpo: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* O que o body de inicio.css fornecia ao cabeçalho */
+  font-family: var(--fonte-corpo);
+  line-height: 1.45;
+  color: var(--tinta);
+
+  background: var(--branco);
+  border-bottom: 1px solid var(--linha);
+  width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  flex-shrink: 0; /* Não encolhe dentro do body em coluna (height: 100vh) */
+}
+
+.cabecalho *,
+.cabecalho *::before,
+.cabecalho *::after {
+  box-sizing: border-box;
+}
+
+.cabecalho::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 5px;
+  background: linear-gradient(
+    to right,
+    rgb(104, 0, 0) 10%,
+    rgb(255, 45, 45) 30%,
+    rgb(0, 110, 255) 60%,
+    rgb(104, 0, 0) 100%
+  );
+}
+
+.cabecalho__container {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0.85rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+/* Marca (anula font-size/cor do .marca do global.css) */
+.cabecalho .marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  margin-bottom: 0;
+  font-size: inherit;
+  font-weight: normal;
+  color: inherit;
+}
+
+.cabecalho .marca__logo {
+  display: block;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.cabecalho .marca__nome {
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--farma);
+  letter-spacing: -0.01em;
+}
+
+.cabecalho .marca__nome strong {
+  color: var(--hosp);
+  font-weight: 800;
+}
+
+/* Menu (anula fundo, padding, sombra e wrap do .menu do global.css) */
+.cabecalho .menu {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 1.5rem;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+.cabecalho .menu__lista {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cabecalho .menu__link {
+  display: inline-block;
+  padding: 0.55rem 1.15rem;
+  border-radius: 999px;
+  text-decoration: none;
+  font-family: var(--fonte-corpo);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  transition: all 0.2s ease;
+}
+
+.cabecalho .menu__link:hover {
+  color: var(--primaria);
+  background: var(--primaria-clara);
+}
+
+.cabecalho .menu__link--ativo {
+  background: var(--primaria);
+  color: var(--branco);
+}
+
+.cabecalho .menu__link--ativo:hover {
+  background: var(--primaria-escura);
+  color: var(--branco);
+}
+
+/* Botão Sair */
+.cabecalho .btn-sair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 999px;
+  border: 1px solid var(--linha);
+  background: var(--branco);
+  color: var(--tinta);
+  font-family: var(--fonte-corpo);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.cabecalho .btn-sair:hover {
+  border-color: var(--erro);
+  color: var(--erro);
+  background: var(--erro-fundo);
+}
+
+
+
 :root { /* Variáveis de cor reutilizáveis */
   --azul: #0b5ed7; /* Cor principal */
   --azul-escuro: #0a3d91; /* Azul para fundos escuros */
@@ -139,3 +305,55 @@ th {
     background: #f8d7da;
     color: var(--vermelho); 
 } /* Aviso de erro */
+
+/* ===== RODAPÉ ===== */
+.rodape-site {
+  margin-top: auto; /* Sempre no fim da página */
+  width: 100%;
+  background: var(--branco);
+  border-top: 1px solid var(--linha);
+}
+
+.rodape-site__interno {
+  max-width: 1364px; /* Mesma largura da imagem */
+  margin: 0 auto;
+  padding: 1.1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap; /* Quebra linha no celular */
+}
+
+.rodape-site__marca {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-fraco);
+}
+
+.rodape-site__marca img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.rodape-site__links {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.rodape-site__links a {
+  font-size: 0.85rem;
+  color: var(--texto-fraco);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.rodape-site__links a:hover {
+  color: var(--primaria);
+}
