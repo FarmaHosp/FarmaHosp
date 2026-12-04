@@ -1,8 +1,100 @@
 import { PoolClient } from "pg";
 import { pool } from "../../database/db.js";
 import { PrescricaoExterna } from "./prescricao.type.js";
+import { StatusPrescricao } from "./prescricao.type.js";
 
 export class PrescricaoRepository {
+
+    static async listarPrescricoes(status?: string) {
+        if(status !== undefined && !Object.values(StatusPrescricao).includes(status as StatusPrescricao)) {
+            throw new Error("Status de prescrisão invalido");
+        }
+
+        const query = `
+            SELECT
+                p.id,
+                p.id_externo,
+                p.leito_id,
+                p.data_emissao,
+                p.data_recebimento,
+                p.status,
+
+                COALESCE(
+                    json_agg(
+                        json_build_object(
+                            'id', ip.id,
+                            'nome_medicamento', ip.nome_medicamento,
+                            'quantidade', ip.quantidade
+                        )
+                        ORDER BY ip.id
+                    ) FILTER (WHERE ip.id IS NOT NULL),
+                    '[]'::json
+                ) AS medicamentos
+
+            FROM prescricoes p
+
+            LEFT JOIN itens_prescricao ip
+                ON ip.prescricao_id = p.id
+
+            ${status ? "WHERE p.status = $1" : ""}
+
+            GROUP BY p.id
+
+            ORDER BY p.data_recebimento DESC
+        `;
+
+        const resultado = status ? await pool.query(query, [status]): await pool.query(query);
+
+        return resultado.rows;
+    }
+
+    
+    static async buscarPrescricaoPorId(id: number) {
+
+        if (!Number.isInteger(id) || id <= 0) {
+            throw new Error("ID da prescrição inválido.");
+        }
+
+        const resultado = await pool.query(
+            `
+                SELECT
+                    p.id,
+                    p.id_externo,
+                    p.leito_id,
+                    p.data_emissao,
+                    p.data_recebimento,
+                    p.status,
+
+                    COALESCE(
+                        json_agg(
+                            json_build_object(
+                                'id', ip.id,
+                                'nome_medicamento', ip.nome_medicamento,
+                                'quantidade', ip.quantidade
+                            )
+                            ORDER BY ip.id
+                        ) FILTER (WHERE ip.id IS NOT NULL),
+                        '[]'::json
+                    ) AS medicamentos
+
+                FROM prescricoes p
+
+                LEFT JOIN itens_prescricao ip
+                    ON ip.prescricao_id = p.id
+
+                WHERE p.id = $1
+
+                GROUP BY p.id
+            `,
+            [id]
+        );
+
+        if (resultado.rowCount === 0) {
+            throw new Error("Prescrição não encontrada.");
+        }
+
+        return resultado.rows[0];
+    }
 
     static async receberPrescricao( prescricao: PrescricaoExterna) {
         // 1. Validações dos dados recebidos
