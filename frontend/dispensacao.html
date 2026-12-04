@@ -26,25 +26,39 @@
           <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
           <li><a class="menu__link" href="./dispensacao.html" aria-current="page">Dispensação</a></li>
           <li><a class="menu__link" href="./historico.html">Histórico</a></li>
+          <li><a class="menu__link" href="./meulogin.html">Meu Login</a></li>
         </ul>
 
-        <a href="./index.html" class="btn-sair">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-            <polyline points="16 17 21 12 16 7"></polyline>
-            <line x1="21" y1="12" x2="9" y2="12"></line>
-          </svg>
-          Sair
-        </a>
+       
       </nav>
     </div>
   </header>
 
-  <main class="container-layout conteudo">
+  <!-- ===== TELA 1: COMANDAS (prescrições recebidas). É a primeira tela ao abrir a aba ===== -->
+  <main id="tela-comandas" class="comandas-tela">
+    <section class="comandas-painel" aria-labelledby="titulo-comandas">
+      <header class="comandas-cab">
+        <div>
+          <h2 id="titulo-comandas">Prescrições Recebidas</h2>
+          <p>Prescrições em ordem de chegada: a que espera há mais tempo aparece primeiro. Clique em uma prescriçãopara dispensar.</p>
+        </div>
+        <span class="comandas-selo" id="comandas-contador">0 pendentes</span>
+      </header>
+
+      <p id="mensagem-comandas" class="mensagem" role="status" aria-live="polite"></p>
+      <p id="aviso-comandas" class="disp-aviso" role="status" aria-live="polite"></p>
+
+      <!-- As comandas são desenhadas aqui pelo dispensacao.ts -->
+      <div id="grade-comandas" class="comandas-grade"></div>
+    </section>
+  </main>
+
+  <!-- ===== TELA 2: DISPENSAÇÃO (aparece ao clicar numa comanda) ===== -->
+  <main id="tela-dispensar" class="container-layout conteudo" hidden>
     <section id="vitrine" class="vitrine">
       <div class="disp-vitrine">
         <h2>Medicamentos Disponíveis</h2>
-        <p>Somente lotes dentro da validade e com saldo em estoque. Selecione os medicamentos e informe o leito para dispensação.</p>
+        <p>Somente lotes dentro da validade e com saldo em estoque. Os medicamentos da prescrição já foram selecionados; se precisar, adicione outros.</p>
 
         <!-- Busca dentro da vitrine -->
         <div class="disp-busca">
@@ -59,10 +73,14 @@
     </section>
 
     <aside class="carrinho" aria-labelledby="titulo-carrinho">
-      <h2 id="titulo-carrinho">Prescrição</h2>
+      <button type="button" id="btn-voltar-comandas" class="secundario disp-voltar">← Voltar às comandas</button>
 
+      <h2 id="titulo-carrinho">Prescrição</h2>
+      <p id="prescricao-origem" class="disp-origem"></p>
+
+      <!-- Setor, leito e paciente vêm da prescrição recebida e NÃO podem ser alterados -->
       <label class="campo-destaque" for="setor">Setor
-        <select id="setor" required>
+        <select id="setor" disabled>
           <option value="">Selecione o setor</option>
           <option value="enfermaria">Enfermaria</option>
           <option value="uti">UTI</option>
@@ -70,10 +88,17 @@
       </label>
 
       <label for="leito">Leito
-        <input type="number" id="leito" min="1" max="5" required autocomplete="off">
+        <input type="number" id="leito" min="1" max="5" readonly autocomplete="off">
       </label>
 
-      <!-- Medicamentos escolhidos na vitrine (o TypeScript desenha aqui) -->
+      <label for="paciente">Paciente
+        <input type="text" id="paciente" readonly autocomplete="off">
+      </label>
+
+      <!-- Aviso quando algum medicamento prescrito não tem lote válido em estoque -->
+      <p id="aviso-prescricao" class="disp-alerta" role="alert"></p>
+
+      <!-- Medicamentos da prescrição + extras (o TypeScript desenha aqui) -->
       <h3 class="disp-subtitulo">Medicamentos Selecionados:</h3>
       <ul id="lista-carrinho" class="lista-carrinho disp-lista"></ul>
 
@@ -83,7 +108,7 @@
 
       <div class="botoes">
         <button type="button" id="btn-finalizar" class="primario">Finalizar dispensação</button>
-        <button type="button" id="btn-limpar" class="secundario">Limpar</button>
+        <button type="button" id="btn-limpar" class="secundario">Restaurar</button>
       </div>
     </aside>
   </main>
@@ -97,6 +122,7 @@
       <dl class="disp-resumo">
         <div><dt>Setor</dt><dd id="checkin-setor"></dd></div>
         <div><dt>Leito</dt><dd id="checkin-leito"></dd></div>
+        <div><dt>Paciente</dt><dd id="checkin-paciente"></dd></div>
       </dl>
 
       <div class="disp-tabela-rolagem">
@@ -130,8 +156,9 @@
       </nav>
     </div>
   </footer>
-  <!-- Gerado pelo comando "npx tsc" a partir de src/main.ts -->
+  <!-- Gerado pelo comando "npx tsc" a partir de src/pages/dispensacao.ts (importa o prescricoes.js) -->
  <script type="module" src="./dist/pages/dispensacao.js"></script> <!-- Lógica desta página -->
+  <script type="module" src="./dist/pages/relogio.js"></script>
  <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->
 </body>
 </html>
