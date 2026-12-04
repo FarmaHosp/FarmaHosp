@@ -4,6 +4,7 @@ import { pool } from "./database/db";
 import {inicializarBanco} from "./database/initDatabase";
 import medicamentoRouter from "./modules/medicamentos/medicamento.route"
 import funcionarioRouter from "./modules/funcionarios/funcionario.route";
+import prescricaoRouter from "./modules/prescricoes/prescricao.route"
 import { dispensacaoRouter } from "./modules/dispensacoes/dispensacao.route.js";
 
 import dotenv from 'dotenv';
@@ -21,6 +22,8 @@ app.use("/dispensacoes", dispensacaoRouter);
 app.use("/medicamentos", medicamentoRouter);
 
 app.use("/funcionarios", funcionarioRouter)
+
+app.use("/prescricoes", prescricaoRouter);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor rodando na porta ${PORT}`);
