@@ -1,7 +1,8 @@
 // ============================================================
 // inicio.ts - Página "Início" (FarmaHosp)
 // Responsável por:
-//   1) KPIs: calculados com os medicamentos do catálogo (API) e as dispensações
+//   1) KPIs de estoque: calculados com os medicamentos do catálogo (API)
+//      (o KPI "Dispensações hoje" é controlado só pelo dispensacaoHoje.ts)
 //   2) "Relação de Medicamentos": gráfico de rosca (% por categoria)
 //   3) "Prescrições": cards clicáveis que levam à aba Dispensação
 // ============================================================
@@ -18,18 +19,53 @@ import {
   type Prescricao,
 } from "./prescricoes.js";
 
+// KPI "Dispensações hoje" (conta o dia e zera à 00:00)
+import { iniciarKpiDispensacoes } from "./dispensacaoHoje.js";
+
 // ---------- Configurações ----------
 
-// Endereços da API (back-end)
+// Endereço da API (back-end)
 const API_BASE: string = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS: string = `${API_BASE}/medicamentos`;
-const API_DISPENSACOES: string = `${API_BASE}/dispensacoes`;
 
 // Lote que vence em até X dias recebe o alerta de validade
 const DIAS_ALERTA: number = 30;
 
+// Limite considerado "Baixo estoque" (estritamente abaixo de 20 unidades)
+const LIMITE_BAIXO_ESTOQUE: number = 20;
+
 // De quanto em quanto tempo os KPIs e o gráfico se atualizam sozinhos (1 minuto)
 const INTERVALO_ATUALIZACAO_MS: number = 60000;
+
+// Destinos dos 4 KPIs principais da tela Início
+interface RotaKpi {
+  seletor: string;
+  destino: string;
+  rotuloAcessivel: string;
+}
+
+const ROTAS_KPIS: RotaKpi[] = [
+  {
+    seletor: ".kpi--verde",
+    destino: "./catalogo.html",
+    rotuloAcessivel: "Itens em estoque — ir para o Catálogo de Fármacos",
+  },
+  {
+    seletor: ".kpi--ambar",
+    destino: "./catalogo.html?situacao=criticos",
+    rotuloAcessivel: "Alertas de validade — ver medicamentos vencidos e perto do vencimento no Catálogo",
+  },
+  {
+    seletor: ".kpi--azul",
+    destino: "./catalogo.html?situacao=baixo-estoque",
+    rotuloAcessivel: "Baixo estoque — ver medicamentos abaixo de 20 unidades no Catálogo",
+  },
+  {
+    seletor: ".kpi--vermelho",
+    destino: "./historico.html",
+    rotuloAcessivel: "Dispensações hoje — ir para o Histórico",
+  },
+];
 
 // ---------- Categorias dos medicamentos ----------
 // O banco NÃO tem coluna de categoria. Por isso a categoria é descoberta pelo NOME do
@@ -88,8 +124,8 @@ interface Lote {
 interface Indicadores {
   itensEstoque: number; // unidades dentro da validade
   unidadesVencidas: number; // unidades vencidas (ficam fora da conta de estoque)
-  lotesAtivos: number; // lotes dentro da validade e com saldo
-  categoriasAtivas: number; // categorias com ao menos um lote ativo
+  baixoEstoque: number; // lotes válidos com saldo > 0 e < LIMITE_BAIXO_ESTOQUE
+  categoriasBaixoEstoque: number; // categorias presentes nos lotes em baixo estoque
   lotesVencidos: number;
   lotesAVencer: number;
 }
@@ -138,24 +174,40 @@ function classificar(nome: string): Categoria {
   return CATEGORIAS.find((c) => c.palavras.some((p) => nomeLimpo.includes(p))) ?? CATEGORIA_OUTROS;
 }
 
-// Chave de um dia no formato "2026-12-04" (usa o fuso do computador do usuário)
-function chaveDoDia(data: Date): string {
-  const mes = String(data.getMonth() + 1).padStart(2, "0");
-  const dia = String(data.getDate()).padStart(2, "0");
-  return `${data.getFullYear()}-${mes}-${dia}`;
+// Torna os cards de KPI clicáveis e acessíveis por teclado
+function configurarKpisNavegacao(): void {
+  ROTAS_KPIS.forEach(({ seletor, destino, rotuloAcessivel }) => {
+    const kpi = document.querySelector<HTMLElement>(seletor);
+    if (!kpi) return;
+
+    kpi.style.cursor = "pointer";
+    kpi.setAttribute("role", "link");
+    kpi.setAttribute("tabindex", "0");
+    kpi.setAttribute("aria-label", rotuloAcessivel);
+
+    const navegar = (): void => {
+      window.location.href = destino;
+    };
+
+    kpi.addEventListener("click", navegar);
+    kpi.addEventListener("keydown", (evento: KeyboardEvent) => {
+      if (evento.key === "Enter" || evento.key === " ") {
+        evento.preventDefault();
+        navegar();
+      }
+    });
+  });
 }
 
 // ---------- Referências aos elementos da tela ----------
 
-// KPIs
+// KPIs do catálogo (o KPI "Dispensações hoje" é do dispensacaoHoje.ts)
 const kpiEstoqueValor = obter<HTMLElement>("kpi-estoque-valor");
 const kpiEstoqueRodape = obter<HTMLElement>("kpi-estoque-rodape");
 const kpiAlertasValor = obter<HTMLElement>("kpi-alertas-valor");
 const kpiAlertasRodape = obter<HTMLElement>("kpi-alertas-rodape");
-const kpiLotesValor = obter<HTMLElement>("kpi-lotes-valor");
-const kpiLotesRodape = obter<HTMLElement>("kpi-lotes-rodape");
-const kpiDispensacoesValor = obter<HTMLElement>("kpi-dispensacoes-valor");
-const kpiDispensacoesRodape = obter<HTMLElement>("kpi-dispensacoes-rodape");
+const kpiBaixoEstoqueValor = obter<HTMLElement>("kpi-lotes-valor");
+const kpiBaixoEstoqueRodape = obter<HTMLElement>("kpi-lotes-rodape");
 
 // Quadro "Relação de Medicamentos"
 const roscaEl = obter<HTMLElement>("rosca");
@@ -208,16 +260,22 @@ function lotesAtivos(lotes: Lote[]): Lote[] {
   return lotes.filter((l) => l.situacao !== "vencido" && l.estoque > 0);
 }
 
-// Calcula os números dos KPIs "Itens em estoque", "Alertas de validade" e "Lotes ativos"
+// Lotes ativos com saldo estritamente abaixo de LIMITE_BAIXO_ESTOQUE (20)
+function lotesEmBaixoEstoque(lotes: Lote[]): Lote[] {
+  return lotesAtivos(lotes).filter((l) => l.estoque < LIMITE_BAIXO_ESTOQUE);
+}
+
+// Calcula os números dos KPIs "Itens em estoque", "Alertas de validade" e "Baixo estoque"
 function calcularIndicadores(lotes: Lote[]): Indicadores {
   const ativos = lotesAtivos(lotes);
+  const emBaixoEstoque = lotesEmBaixoEstoque(lotes);
   const comSaldo = lotes.filter((l) => l.estoque > 0);
   const vencidos = comSaldo.filter((l) => l.situacao === "vencido");
   return {
     itensEstoque: ativos.reduce((soma, l) => soma + l.estoque, 0),
     unidadesVencidas: vencidos.reduce((soma, l) => soma + l.estoque, 0),
-    lotesAtivos: ativos.length,
-    categoriasAtivas: new Set(ativos.map((l) => l.categoria.nome)).size,
+    baixoEstoque: emBaixoEstoque.length,
+    categoriasBaixoEstoque: new Set(emBaixoEstoque.map((l) => l.categoria.nome)).size,
     lotesVencidos: vencidos.length,
     lotesAVencer: comSaldo.filter((l) => l.situacao === "alerta").length,
   };
@@ -249,10 +307,10 @@ function definirRodape(elemento: HTMLElement, texto: string, tom: "neutro" | "po
 function limparKpisDoCatalogo(mensagem: string): void {
   kpiEstoqueValor.textContent = "—";
   kpiAlertasValor.textContent = "—";
-  kpiLotesValor.textContent = "—";
+  kpiBaixoEstoqueValor.textContent = "—";
   definirRodape(kpiEstoqueRodape, mensagem);
   definirRodape(kpiAlertasRodape, mensagem);
-  definirRodape(kpiLotesRodape, mensagem);
+  definirRodape(kpiBaixoEstoqueRodape, mensagem);
 }
 
 // Preenche os 3 KPIs do catálogo
@@ -276,47 +334,13 @@ function mostrarIndicadores(ind: Indicadores): void {
     alertas === 0 ? "positivo" : "negativo",
   );
 
-  // "Lotes ativos": lotes dentro da validade e com saldo
-  kpiLotesValor.textContent = formatarNumero(ind.lotesAtivos);
-  definirRodape(kpiLotesRodape, `${ind.categoriasAtivas} ${ind.categoriasAtivas === 1 ? "categoria" : "categorias"}`);
-}
-
-// Conta as dispensações de hoje e de ontem (usa o campo "criado_em" de cada dispensação)
-function contarDispensacoes(dados: unknown): { hoje: number; ontem: number } {
-  if (!Array.isArray(dados)) throw new Error("Resposta inesperada da API de dispensações.");
-  const hoje = new Date();
-  const ontem = new Date();
-  ontem.setDate(hoje.getDate() - 1);
-  const chaveHoje = chaveDoDia(hoje);
-  const chaveOntem = chaveDoDia(ontem);
-
-  let contagemHoje = 0;
-  let contagemOntem = 0;
-  dados.forEach((registro: unknown) => {
-    const criadoEm = (registro as { criado_em?: string } | null)?.criado_em;
-    if (!criadoEm) return;
-    const data = new Date(criadoEm);
-    if (Number.isNaN(data.getTime())) return;
-    const chave = chaveDoDia(data);
-    if (chave === chaveHoje) contagemHoje += 1;
-    else if (chave === chaveOntem) contagemOntem += 1;
-  });
-  return { hoje: contagemHoje, ontem: contagemOntem };
-}
-
-// Preenche o KPI "Dispensações hoje" e compara com ontem
-function mostrarDispensacoes(hoje: number, ontem: number): void {
-  kpiDispensacoesValor.textContent = formatarNumero(hoje);
-  if (ontem === 0) {
-    definirRodape(kpiDispensacoesRodape, hoje === 0 ? "Nenhuma dispensação ainda" : "Sem dispensações ontem");
-    return;
-  }
-  const variacao = Math.round(((hoje - ontem) / ontem) * 100);
-  const sinal = variacao > 0 ? "+" : variacao < 0 ? "−" : "";
+  // "Baixo estoque": lotes dentro da validade com saldo abaixo de LIMITE_BAIXO_ESTOQUE (20)
+  kpiBaixoEstoqueValor.textContent = String(ind.baixoEstoque).padStart(2, "0");
   definirRodape(
-    kpiDispensacoesRodape,
-    `${sinal}${Math.abs(variacao)}% vs. ontem`,
-    variacao > 0 ? "positivo" : variacao < 0 ? "negativo" : "neutro",
+    kpiBaixoEstoqueRodape,
+    ind.baixoEstoque === 0
+      ? `Nenhum lote abaixo de ${LIMITE_BAIXO_ESTOQUE} un.`
+      : `Abaixo de ${LIMITE_BAIXO_ESTOQUE} un. em ${ind.categoriasBaixoEstoque} ${ind.categoriasBaixoEstoque === 1 ? "categoria" : "categorias"}`,
   );
 }
 
@@ -436,42 +460,29 @@ function desenharRosca(fatias: Fatia[], total: number): void {
   roscaEl.append(grafico, legenda);
 }
 
-// Busca os dados e atualiza KPIs + gráfico. Uma falha não derruba a outra parte.
+// Busca o catálogo e atualiza os 3 KPIs + o gráfico
 async function atualizarPainel(): Promise<void> {
-  const [catalogo, dispensacoes] = await Promise.allSettled([buscarJSON(API_MEDICAMENTOS), buscarJSON(API_DISPENSACOES)]);
-
-  // Catálogo -> 3 KPIs + rosca
-  if (catalogo.status === "fulfilled") {
-    try {
-      const lotes = montarLotes(catalogo.value);
-      mostrarIndicadores(calcularIndicadores(lotes));
-      const { fatias, total } = calcularFatias(lotes);
-      desenharRosca(fatias, total);
-    } catch (erro) {
-      limparKpisDoCatalogo("Dados inválidos");
-      avisoNaRosca("Não foi possível interpretar os medicamentos.");
-      console.error(erro);
-    }
-  } else {
+  // 1) Busca os dados (se falhar, avisa e para)
+  let dados: unknown;
+  try {
+    dados = await buscarJSON(API_MEDICAMENTOS);
+  } catch (erro) {
     limparKpisDoCatalogo("Falha ao carregar");
     avisoNaRosca("Não foi possível carregar os medicamentos. Verifique a conexão.");
-    console.error(catalogo.reason);
+    console.error(erro);
+    return;
   }
 
-  // Dispensações -> KPI "Dispensações hoje"
-  if (dispensacoes.status === "fulfilled") {
-    try {
-      const { hoje, ontem } = contarDispensacoes(dispensacoes.value);
-      mostrarDispensacoes(hoje, ontem);
-    } catch (erro) {
-      kpiDispensacoesValor.textContent = "—";
-      definirRodape(kpiDispensacoesRodape, "Dados inválidos");
-      console.error(erro);
-    }
-  } else {
-    kpiDispensacoesValor.textContent = "—";
-    definirRodape(kpiDispensacoesRodape, "Falha ao carregar");
-    console.error(dispensacoes.reason);
+  // 2) Calcula e desenha
+  try {
+    const lotes = montarLotes(dados);
+    mostrarIndicadores(calcularIndicadores(lotes));
+    const { fatias, total } = calcularFatias(lotes);
+    desenharRosca(fatias, total);
+  } catch (erro) {
+    limparKpisDoCatalogo("Dados inválidos");
+    avisoNaRosca("Não foi possível interpretar os medicamentos.");
+    console.error(erro);
   }
 }
 
@@ -481,6 +492,12 @@ async function atualizarPainel(): Promise<void> {
 
 // Prescrições na tela agora
 let prescricoes: Prescricao[] = [];
+
+function formatarItemPrescrito(item: { nome: string; quantidade?: number } | string): string {
+  if (typeof item === "string") return item;
+  const qtd = Number(item?.quantidade);
+  return Number.isFinite(qtd) && qtd > 0 ? `${item.nome} (${qtd}x)` : item.nome;
+}
 
 // Redesenha todas as prescrições (a mais antiga primeiro = prioridade)
 function desenharPrescricoes(): void {
@@ -531,9 +548,9 @@ function desenharPrescricoes(): void {
     // Medicamentos prescritos
     const meds = document.createElement("ul");
     meds.className = "presc__meds";
-    p.medicamentos.forEach((nome) => {
+    p.medicamentos.forEach((item) => {
       const li = document.createElement("li");
-      li.textContent = nome;
+      li.textContent = formatarItemPrescrito(item);
       meds.appendChild(li);
     });
 
@@ -570,10 +587,10 @@ btnSimular.addEventListener("click", () => {
 // Início
 // ============================================================
 
-// Antes dos dados chegarem, mostra "—" nos KPIs
+configurarKpisNavegacao();
+
+// Antes dos dados chegarem, mostra "—" nos KPIs do catálogo
 limparKpisDoCatalogo("Carregando...");
-kpiDispensacoesValor.textContent = "—";
-definirRodape(kpiDispensacoesRodape, "Carregando...");
 avisoNaRosca("Carregando medicamentos... (o servidor pode levar alguns segundos para acordar)");
 
 // O botão de simulação e a nota só existem enquanto os dados forem de exemplo
@@ -582,6 +599,9 @@ notaPrescricoes.hidden = !USAR_MOCK_PRESCRICOES;
 
 void recarregarPrescricoes();
 void atualizarPainel();
+
+// KPI "Dispensações hoje": conta o dia, atualiza a cada dispensação e zera à 00:00
+iniciarKpiDispensacoes();
 
 // Atualiza KPIs e gráfico de minuto em minuto, e também quando o usuário volta para a aba
 window.setInterval(atualizarPainel, INTERVALO_ATUALIZACAO_MS);

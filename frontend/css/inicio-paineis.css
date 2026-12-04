@@ -68,12 +68,12 @@ body {
   box-shadow: 0 6px 18px rgba(6, 29, 56, 0.05);
 }
 
-.painel--azul {
-  --faixa: var(--p-azul-brilho);
+.painel--vermelho {
+  --faixa: var(--azul);
 }
 
-.painel--vermelho {
-  --faixa: var(--p-vermelho);
+.painel--azul {
+  --faixa: var(--vermelho);
 }
 
 .painel__cabecalho {
@@ -299,12 +299,12 @@ body {
 }
 
 .presc--enfermaria {
-  border-left-color: var(--p-azul-brilho);
+  border-left-color: var(--p-verde);
 }
 
 .presc:hover {
   background: #FFFFFF;
-  border-color: rgba(23, 116, 222, 0.35);
+  border-color: rgba(222, 159, 23, 0.35);
   box-shadow: 0 6px 16px rgba(6, 29, 56, 0.1);
   transform: translateY(-1px);
 }
@@ -334,7 +334,7 @@ body {
 .presc__setor {
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--p-azul);
+  background: var(--p-verde);
   color: #FFFFFF;
   font-family: 'Work Sans', 'Inter', sans-serif;
   font-size: 0.73rem;

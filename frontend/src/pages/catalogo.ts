@@ -1,8 +1,8 @@
 // ============================================================
 // catalogo.ts - Página "Catálogo de Fármacos" (FarmaHosp)
 // Responsável por: consumir a API (ou dados mockados em memória),
-// listar os medicamentos, pesquisar na tabela, espelhar os campos
-// no frasco, animar o cadastro e excluir com motivo.
+// listar os medicamentos, pesquisar e filtrar por situação e quantidade
+// na tabela, espelhar os campos no frasco, animar o cadastro e excluir.
 // ============================================================
 
 // Alterna entre dados mockados em memória (true) e a API real (false)
@@ -14,24 +14,40 @@ const API_URL: string = "https://farmahosp-bh74.onrender.com/medicamentos";
 // Quantidade máxima de frascos exibidos na prateleira (2 andares x 4 frascos)
 const MAX_PRATELEIRA: number = 8;
 
-// NOVO: quantos frascos cabem em cada andar da prateleira
+// Quantos frascos cabem em cada andar da prateleira
 const POR_ANDAR: number = 4;
 
 // Quantos dias antes do vencimento o frasco recebe o selo de alerta
 const DIAS_ALERTA: number = 30;
 
-// Texto exibido para cada tipo de medicamento (a chave é o value do <select>)
-const NOMES_TIPO: Record<string, string> = { referencia: "Referência", generico: "Genérico", similar: "Similar" };
+// Limite padrão usado quando vem ?situacao=baixo-estoque pela tela Início
+const LIMITE_BAIXO_ESTOQUE: number = 20;
 
 // Situação possível de um lote (os nomes são as classes do CSS: .ok, .alerta, .vencido)
 type Situacao = "ok" | "alerta" | "vencido";
 
+// Valores possíveis do filtro da coluna "Situação":
+// - "todas": sem filtro de situação
+// - "criticos": vencidos + perto do vencimento (KPI âmbar)
+// - "baixo-estoque": veio do KPI azul (preenche "Menor que" com 20)
+// - Situacao: filtro direto do menu ("vencido", "alerta", "ok")
+type FiltroSituacao = "todas" | Situacao | "criticos" | "baixo-estoque";
+
+// Texto de cada opção do filtro de situação (usado na dica do ícone)
+const ROTULOS_FILTRO: Record<FiltroSituacao, string> = {
+  todas: "Todas",
+  criticos: "Vencidos e perto do vencimento",
+  "baixo-estoque": `Baixo estoque (< ${LIMITE_BAIXO_ESTOQUE} un.)`,
+  vencido: "Vencidos",
+  alerta: "Perto do vencimento",
+  ok: "Válidos",
+};
+
 // Modelo de um medicamento (os nomes dos campos devem ser iguais aos retornados pela API)
+// O campo "nome" guarda "Medicamento/Princípio Ativo"
 interface Medicamento {
   id?: number; // Identificador gerado pelo banco
-  tipo: string; // referencia, generico ou similar
-  nome: string; // Nome comercial
-  principio_ativo: string; // Princípio ativo
+  nome: string; // Nome do medicamento / princípio ativo
   lote: string; // Código do lote
   validade: string; // Data de validade (AAAA-MM-DD)
   preco_unitario: number; // Preço de cada unidade
@@ -63,9 +79,7 @@ function limparNome(nome: string): string {
 function deAPI(m: MedicamentoAPI): Medicamento {
   return {
     id: m.id,
-    tipo: "", // a tabela ainda não tem esta coluna
     nome: limparNome(m.nome),
-    principio_ativo: "", // idem (a tabela já tolera vazio)
     lote: m.lote,
     validade: m.validade,
     preco_unitario: Number(m.preco),
@@ -88,9 +102,7 @@ function paraAPI(m: Medicamento) {
 const medicamentosMock: Medicamento[] = [
   {
     id: 1,
-    tipo: "referencia",
-    nome: "Tylenol 750mg",
-    principio_ativo: "Paracetamol",
+    nome: "Tylenol / Paracetamol 750mg",
     lote: "L2025A",
     validade: "2027-08-15",
     preco_unitario: 24.9,
@@ -98,9 +110,7 @@ const medicamentosMock: Medicamento[] = [
   },
   {
     id: 2,
-    tipo: "generico",
-    nome: "Dipirona 500mg",
-    principio_ativo: "Dipirona monoidratada",
+    nome: "Dipirona monoidratada 500mg",
     lote: "D8841B",
     validade: "2026-12-20",
     preco_unitario: 11.5,
@@ -108,9 +118,7 @@ const medicamentosMock: Medicamento[] = [
   },
   {
     id: 3,
-    tipo: "similar",
-    nome: "Amoxil 500mg",
-    principio_ativo: "Amoxicilina tri-hidratada",
+    nome: "Amoxil / Amoxicilina 500mg",
     lote: "AM309C",
     validade: "2026-04-10",
     preco_unitario: 38.0,
@@ -118,9 +126,7 @@ const medicamentosMock: Medicamento[] = [
   },
   {
     id: 4,
-    tipo: "generico",
-    nome: "Losartana 50mg",
-    principio_ativo: "Losartana potássica",
+    nome: "Losartana potássica 50mg",
     lote: "LS772D",
     validade: "2028-02-28",
     preco_unitario: 15.75,
@@ -128,9 +134,7 @@ const medicamentosMock: Medicamento[] = [
   },
   {
     id: 5,
-    tipo: "referencia",
     nome: "Omeprazol 20mg",
-    principio_ativo: "Omeprazol",
     lote: "OM104E",
     validade: "2026-12-28",
     preco_unitario: 19.3,
@@ -162,16 +166,25 @@ const mensagem = obter<HTMLElement>("mensagem");
 
 // Formulário e campos
 const formulario = obter<HTMLFormElement>("form-lote");
-const campoTipo = obter<HTMLSelectElement>("tipo-medicamento");
 const campoNome = obter<HTMLInputElement>("nome-medicamento");
-const campoPrincipio = obter<HTMLInputElement>("principio-ativo");
 const campoLote = obter<HTMLInputElement>("lote");
 const campoValidade = obter<HTMLInputElement>("validade");
 const campoPreco = obter<HTMLInputElement>("preco-unitario");
 const campoQuantidade = obter<HTMLInputElement>("quantidade");
 
-// NOVO: barra de pesquisa acima da tabela
+// Barra de pesquisa acima da tabela
 const campoBusca = obter<HTMLInputElement>("busca");
+
+// Filtro de situação (ao lado de "Situação")
+const btnFiltroSituacao = obter<HTMLButtonElement>("btn-filtro-situacao");
+const menuFiltroSituacao = obter<HTMLElement>("menu-filtro-situacao");
+
+// Filtro de quantidade (ao lado de "Quantidade")
+const btnFiltroQuantidade = obter<HTMLButtonElement>("btn-filtro-quantidade");
+const menuFiltroQuantidade = obter<HTMLElement>("menu-filtro-quantidade");
+const campoMenorQue = obter<HTMLInputElement>("filtro-menor-que");
+const campoMaiorQue = obter<HTMLInputElement>("filtro-maior-que");
+const btnLimparQuantidade = obter<HTMLButtonElement>("btn-limpar-quantidade");
 
 // Corpo da tabela
 const tabela = obter<HTMLTableSectionElement>("tabela-estoque");
@@ -181,10 +194,9 @@ const frasco = obter<HTMLElement>("frasco");
 const rotuloNome = obter<HTMLElement>("rotulo-nome");
 const rotuloLote = obter<HTMLElement>("rotulo-lote");
 const rotuloValidade = obter<HTMLElement>("rotulo-validade");
-const rotuloTipo = obter<HTMLElement>("rotulo-tipo");
 const contador = obter<HTMLElement>("contador");
 
-// ALTERADO: a prateleira agora tem 2 andares.
+// A prateleira tem 2 andares.
 // "prateleira" é o conjunto todo (usado para calcular o destino da animação)
 const prateleira = obter<HTMLElement>("prateleira");
 // "andarSuperior" e "andarInferior" são onde os frascos pequenos são colocados
@@ -202,8 +214,31 @@ const modalConfirmar = obter<HTMLButtonElement>("modal-confirmar");
 // Medicamento que está aguardando confirmação de exclusão (null = nenhum)
 let medicamentoParaExcluir: Medicamento | null = null;
 
-// NOVO: lista completa vinda da API. A tabela mostra apenas a parte que passa no filtro da busca
+// Lista completa vinda da API. A tabela mostra apenas a parte que passa na busca e nos filtros
 let listaAtual: Medicamento[] = [];
+
+// Lê ?situacao= da URL ao abrir a página (ex.: ?situacao=baixo-estoque ou ?situacao=criticos)
+function obterFiltroInicial(): FiltroSituacao {
+  const valor = new URLSearchParams(window.location.search).get("situacao")?.toLowerCase();
+  if (
+    valor === "baixo-estoque" ||
+    valor === "criticos" ||
+    valor === "vencido" ||
+    valor === "alerta" ||
+    valor === "ok"
+  ) {
+    return valor;
+  }
+  return "todas";
+}
+
+// Filtro de situação escolhido na URL ou no menu de Situação
+let filtroSituacao: FiltroSituacao = obterFiltroInicial();
+
+// Se veio do KPI azul (?situacao=baixo-estoque), já preenche "Menor que" com 20
+if (filtroSituacao === "baixo-estoque" && !campoMenorQue.value) {
+  campoMenorQue.value = String(LIMITE_BAIXO_ESTOQUE);
+}
 
 // ---------- Funções de apoio ----------
 
@@ -267,15 +302,6 @@ campoNome.addEventListener("input", () => {
   // Se estiver vazio, volta ao texto padrão
   rotuloNome.textContent = campoNome.value.trim() || "Nome do medicamento";
 });
-
-// Tipo escolhido -> faixa azul do rótulo (sem tipo escolhido, mostra o nome do sistema)
-function atualizarFaixaTipo(): void {
-  // Procura o texto do tipo; se não houver, usa FARMAHOSP
-  rotuloTipo.textContent = NOMES_TIPO[campoTipo.value] ?? "FARMAHOSP";
-}
-
-// Ao trocar o tipo, atualiza a faixa
-campoTipo.addEventListener("change", atualizarFaixaTipo);
 
 // Lote digitado -> rótulo
 campoLote.addEventListener("input", () => {
@@ -359,7 +385,7 @@ function criarMini(m: Medicamento, entrando: boolean): HTMLElement {
   return mini;
 }
 
-// ALTERADO: desenha os últimos frascos cadastrados distribuídos em 2 andares.
+// Desenha os últimos frascos cadastrados distribuídos em 2 andares.
 // O andar de baixo enche primeiro; quando tiver POR_ANDAR frascos, o resto sobe para o andar de cima.
 function desenharPrateleira(lista: Medicamento[], animarUltimo: boolean): void {
   // Limpa os dois andares
@@ -376,7 +402,7 @@ function desenharPrateleira(lista: Medicamento[], animarUltimo: boolean): void {
   });
 }
 
-// ALTERADO: faz o frasco grande ir até a prateleira (que agora fica AO LADO dele);
+// Faz o frasco grande ir até a prateleira (que fica AO LADO dele);
 // a Promise termina junto com a animação
 function guardarFrasco(): Promise<void> {
   // Posições do frasco grande e da prateleira na tela
@@ -384,7 +410,7 @@ function guardarFrasco(): Promise<void> {
   const alvo = prateleira.getBoundingClientRect();
   // Distância vertical entre a base do frasco e a base da prateleira
   const queda = alvo.bottom - origem.bottom;
-  // NOVO: distância horizontal entre o centro do frasco e o centro da prateleira
+  // Distância horizontal entre o centro do frasco e o centro da prateleira
   const deslocX = alvo.left + alvo.width / 2 - (origem.left + origem.width / 2);
   // Entrega as distâncias ao CSS pelas variáveis --queda e --desloc-x
   frasco.style.setProperty("--queda", `${queda}px`);
@@ -474,7 +500,7 @@ async function excluirMedicamento(id: number, motivo: string): Promise<void> {
   if (!resposta.ok) throw new Error(`Falha ao excluir (status ${resposta.status}).`);
 }
 
-// ---------- 5) Tabela e pesquisa ----------
+// ---------- 5) Tabela, pesquisa e filtros de Situação e Quantidade ----------
 
 // Cria uma célula de texto simples
 function criarCelula(texto: string): HTMLTableCellElement {
@@ -486,51 +512,192 @@ function criarCelula(texto: string): HTMLTableCellElement {
   return td;
 }
 
-// NOVO: remove acentos e maiúsculas, para a busca tratar "Amoxicilina" e "amoxicilina" como iguais
+// Remove acentos e maiúsculas, para a busca tratar "Amoxicilina" e "amoxicilina" como iguais
 function normalizar(texto: string): string {
   // NFD separa a letra do acento; o replace apaga só os acentos
   return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-// NOVO: aplica o texto da barra de pesquisa sobre a lista completa e redesenha a tabela
-function aplicarFiltro(): void {
-  // Texto digitado, já normalizado
-  const termo = normalizar(campoBusca.value.trim());
-  // Sem texto: mostra tudo. Com texto: mantém só quem tem o termo no nome, princípio ativo ou lote
-  const filtrada = termo
-    ? listaAtual.filter((m) => normalizar(`${m.nome} ${m.principio_ativo} ${m.lote}`).includes(termo))
-    : listaAtual;
-  // Redesenha a tabela; o segundo argumento diz se há uma busca ativa (muda a mensagem de lista vazia)
-  desenharTabela(filtrada, termo !== "");
+// Converte o valor numérico digitado em "Menor que" / "Maior que" (ou null se vazio/inválido)
+function lerNumeroFiltro(input: HTMLInputElement): number | null {
+  const bruto = input.value.trim();
+  if (bruto === "") return null;
+  const num = Number(bruto);
+  return Number.isFinite(num) ? num : null;
 }
 
-// NOVO: a cada letra digitada, atualiza a tabela
+// Verifica se um medicamento atende ao filtro da coluna "Situação"
+function correspondeSituacao(situacao: Situacao, filtro: FiltroSituacao): boolean {
+  if (filtro === "todas" || filtro === "baixo-estoque") return true;
+  if (filtro === "criticos") return situacao === "vencido" || situacao === "alerta";
+  return situacao === filtro;
+}
+
+// Verifica se a quantidade do medicamento atende aos campos "Menor que" e "Maior que"
+function correspondeQuantidade(
+  quantidade: number,
+  menorQue: number | null,
+  maiorQue: number | null,
+): boolean {
+  if (menorQue !== null && !(quantidade < menorQue)) return false;
+  if (maiorQue !== null && !(quantidade > maiorQue)) return false;
+  return true;
+}
+
+// Atualiza o estado visual dos dois ícones de filtro (Situação e Quantidade)
+function atualizarIndicadoresFiltros(menorQue: number | null, maiorQue: number | null): void {
+  const situacaoAtiva = filtroSituacao !== "todas" && filtroSituacao !== "baixo-estoque";
+  btnFiltroSituacao.classList.toggle("btn-filtro--ativo", situacaoAtiva);
+  const dicaSituacao = situacaoAtiva ? `Filtro: ${ROTULOS_FILTRO[filtroSituacao]}` : "Filtrar por situação";
+  btnFiltroSituacao.title = dicaSituacao;
+  btnFiltroSituacao.setAttribute("aria-label", dicaSituacao);
+
+  menuFiltroSituacao.querySelectorAll<HTMLElement>(".menu-filtro__item").forEach((item) => {
+    item.setAttribute("aria-checked", String(item.dataset.valor === filtroSituacao));
+  });
+
+  const quantidadeAtiva = menorQue !== null || maiorQue !== null;
+  btnFiltroQuantidade.classList.toggle("btn-filtro--ativo", quantidadeAtiva);
+  const partesQtd: string[] = [];
+  if (menorQue !== null) partesQtd.push(`< ${menorQue}`);
+  if (maiorQue !== null) partesQtd.push(`> ${maiorQue}`);
+  const dicaQtd = quantidadeAtiva ? `Quantidade: ${partesQtd.join(" e ")}` : "Filtrar por quantidade";
+  btnFiltroQuantidade.title = dicaQtd;
+  btnFiltroQuantidade.setAttribute("aria-label", dicaQtd);
+}
+
+// Aplica pesquisa, filtro de Situação e filtro de Quantidade sobre a lista e redesenha a tabela
+function aplicarFiltro(): void {
+  const termo = normalizar(campoBusca.value.trim());
+  const menorQue = lerNumeroFiltro(campoMenorQue);
+  const maiorQue = lerNumeroFiltro(campoMaiorQue);
+
+  atualizarIndicadoresFiltros(menorQue, maiorQue);
+
+  const filtrada = listaAtual.filter((m) => {
+    const passaBusca = !termo || normalizar(`${m.nome} ${m.lote}`).includes(termo);
+    const situacao = calcularSituacao(m.validade).classe;
+    const passaSituacao = correspondeSituacao(situacao, filtroSituacao);
+    const passaQuantidade = correspondeQuantidade(m.quantidade, menorQue, maiorQue);
+    return passaBusca && passaSituacao && passaQuantidade;
+  });
+
+  let textoVazio = "Nenhum medicamento cadastrado.";
+  if (listaAtual.length > 0) {
+    if (termo) textoVazio = "Nenhum medicamento encontrado.";
+    else if (menorQue !== null || maiorQue !== null) {
+      textoVazio = "Nenhum medicamento corresponde à quantidade informada.";
+    } else if (filtroSituacao !== "todas") {
+      textoVazio = "Nenhum medicamento nesta situação.";
+    }
+  }
+
+  desenharTabela(filtrada, textoVazio);
+}
+
+// A cada letra digitada na busca, atualiza a tabela
 campoBusca.addEventListener("input", aplicarFiltro);
 
-// Quantas linhas aparecem de uma vez no catálogo; as demais ficam na barra de rolagem
-const LINHAS_VISIVEIS: number = 10;
+// ---------- Menus suspensos (Situação e Quantidade) ----------
 
-// Limita a altura da tabela a LINHAS_VISIVEIS linhas e liga a barra de rolagem vertical
-function ajustarAlturaTabela(): void {
-  // Contêiner que já tem a classe "tabela-rolagem" no HTML
-  const rolagem = tabela.closest<HTMLElement>(".tabela-rolagem");
-  if (!rolagem) return;
-  const cabecalho = rolagem.querySelector("thead");
-  const linhas = Array.from(tabela.querySelectorAll("tr"));
-  // Até 10 linhas: sem limite de altura (e sem barra de rolagem)
-  if (linhas.length <= LINHAS_VISIVEIS) {
-    rolagem.style.maxHeight = "";
-    rolagem.style.overflowY = "";
-    return;
-  }
-  // Soma a altura real do cabeçalho e das 10 primeiras linhas
-  const alturaCabecalho = cabecalho ? cabecalho.getBoundingClientRect().height : 0;
-  const alturaLinhas = linhas
-    .slice(0, LINHAS_VISIVEIS)
-    .reduce((soma, linha) => soma + linha.getBoundingClientRect().height, 0);
-  rolagem.style.maxHeight = `${Math.ceil(alturaCabecalho + alturaLinhas)}px`;
-  rolagem.style.overflowY = "auto";
+function posicionarMenuEmbaixo(botao: HTMLElement, menu: HTMLElement): void {
+  menu.hidden = false;
+  const caixa = botao.getBoundingClientRect();
+  const largura = menu.offsetWidth;
+  const esquerda = Math.max(8, Math.min(caixa.right - largura, window.innerWidth - largura - 8));
+  menu.style.top = `${caixa.bottom + 6}px`;
+  menu.style.left = `${esquerda}px`;
 }
+
+function fecharMenusFiltro(): void {
+  menuFiltroSituacao.hidden = true;
+  btnFiltroSituacao.setAttribute("aria-expanded", "false");
+  menuFiltroQuantidade.hidden = true;
+  btnFiltroQuantidade.setAttribute("aria-expanded", "false");
+}
+
+function alternarMenu(botao: HTMLButtonElement, menu: HTMLElement): void {
+  const estavaAberto = !menu.hidden;
+  fecharMenusFiltro();
+  if (!estavaAberto) {
+    posicionarMenuEmbaixo(botao, menu);
+    botao.setAttribute("aria-expanded", "true");
+  }
+}
+
+// Clique no ícone de Situação
+btnFiltroSituacao.addEventListener("click", () => {
+  alternarMenu(btnFiltroSituacao, menuFiltroSituacao);
+});
+
+// Clique no ícone de Quantidade
+btnFiltroQuantidade.addEventListener("click", () => {
+  alternarMenu(btnFiltroQuantidade, menuFiltroQuantidade);
+  if (!menuFiltroQuantidade.hidden) {
+    campoMenorQue.focus();
+  }
+});
+
+// Clique numa opção de Situação
+menuFiltroSituacao.querySelectorAll<HTMLElement>(".menu-filtro__item").forEach((item) => {
+  item.addEventListener("click", () => {
+    filtroSituacao = (item.dataset.valor as FiltroSituacao) ?? "todas";
+    fecharMenusFiltro();
+    aplicarFiltro();
+    tabela.closest<HTMLElement>(".tabela-rolagem")?.scrollTo({ top: 0 });
+  });
+});
+
+// Digitação em "Menor que" ou "Maior que" filtra a coluna Quantidade na hora
+const aoDigitarQuantidade = (): void => {
+  if (filtroSituacao === "baixo-estoque") {
+    filtroSituacao = "todas";
+  }
+  aplicarFiltro();
+};
+
+campoMenorQue.addEventListener("input", aoDigitarQuantidade);
+campoMaiorQue.addEventListener("input", aoDigitarQuantidade);
+
+// Botão "Limpar quantidade"
+btnLimparQuantidade.addEventListener("click", () => {
+  campoMenorQue.value = "";
+  campoMaiorQue.value = "";
+  if (filtroSituacao === "baixo-estoque") {
+    filtroSituacao = "todas";
+  }
+  aplicarFiltro();
+  tabela.closest<HTMLElement>(".tabela-rolagem")?.scrollTo({ top: 0 });
+});
+
+// Clique fora dos botões e menus fecha ambos
+document.addEventListener("click", (evento) => {
+  const alvo = evento.target as Node;
+  const dentroSituacao = menuFiltroSituacao.contains(alvo) || btnFiltroSituacao.contains(alvo);
+  const dentroQuantidade = menuFiltroQuantidade.contains(alvo) || btnFiltroQuantidade.contains(alvo);
+  if (!dentroSituacao && !dentroQuantidade) {
+    fecharMenusFiltro();
+  }
+});
+
+// Tecla Esc fecha os menus e devolve o foco ao botão que estava aberto
+document.addEventListener("keydown", (evento) => {
+  if (evento.key !== "Escape") return;
+  if (!menuFiltroSituacao.hidden) {
+    fecharMenusFiltro();
+    btnFiltroSituacao.focus();
+  } else if (!menuFiltroQuantidade.hidden) {
+    fecharMenusFiltro();
+    btnFiltroQuantidade.focus();
+  }
+});
+
+// Se rolar ou redimensionar, fecha os menus para não ficarem deslocados
+tabela.closest<HTMLElement>(".tabela-rolagem")?.addEventListener("scroll", fecharMenusFiltro);
+window.addEventListener("scroll", fecharMenusFiltro, { passive: true });
+window.addEventListener("resize", fecharMenusFiltro);
+
+// ---------- Tabela ----------
 
 // Mantém o cabeçalho da tabela fixo no topo enquanto a lista rola
 function fixarCabecalho(): void {
@@ -544,40 +711,34 @@ function fixarCabecalho(): void {
   });
 }
 
-// Se a janela mudar de tamanho, as linhas podem quebrar de outro jeito: recalcula a altura
-window.addEventListener("resize", ajustarAlturaTabela);
-
 // Desenha a tabela (Medicamento, Lote, Validade, Preço Unitário, Saldo, Situação, Excluir)
-// ALTERADO: recebe "buscando" para escolher a mensagem quando não há linhas
-function desenharTabela(lista: Medicamento[], buscando: boolean = false): void {
+// A altura do quadro é FIXA em 10 linhas (definida no catalogo.css): o que passar disso rola
+function desenharTabela(lista: Medicamento[], textoVazio: string = "Nenhum medicamento cadastrado."): void {
   // Limpa as linhas antigas
   tabela.innerHTML = "";
   // Sem dados: mostra uma linha informativa
   if (lista.length === 0) {
     const vazia = document.createElement("tr");
-    // Se há busca ativa, a mensagem fala da busca; senão, do cadastro
-    const celula = criarCelula(buscando ? "Nenhum medicamento encontrado." : "Nenhum medicamento cadastrado.");
+    const celula = criarCelula(textoVazio);
     celula.colSpan = 7;
     vazia.appendChild(celula);
     tabela.appendChild(vazia);
-    ajustarAlturaTabela();
     return;
   }
   // Cria uma linha por medicamento
   lista.forEach((m) => {
     // Linha
     const linha = document.createElement("tr");
-    // Coluna Medicamento: o nome e, logo abaixo, o princípio ativo em letra menor
+
+    // Coluna Medicamento: nome em uma linha só; se for muito longo, é cortado com "…" (o nome inteiro aparece ao passar o mouse)
     const tdNome = document.createElement("td");
-    tdNome.textContent = m.nome;
-    if (m.principio_ativo) {
-      // <div> é um bloco: sempre fica embaixo do nome, mesmo que o CSS não carregue
-      const principio = document.createElement("div");
-      principio.className = "principio-ativo";
-      principio.textContent = m.principio_ativo;
-      tdNome.appendChild(principio);
-    }
+    const nome = document.createElement("span");
+    nome.className = "celula-nome";
+    nome.textContent = m.nome;
+    nome.title = m.nome;
+    tdNome.appendChild(nome);
     linha.appendChild(tdNome);
+
     // Colunas Lote e Validade, seguidas do Preço Unitário (à direita da validade) e do Saldo
     linha.appendChild(criarCelula(m.lote));
     linha.appendChild(criarCelula(formatarData(m.validade)));
@@ -608,8 +769,6 @@ function desenharTabela(lista: Medicamento[], buscando: boolean = false): void {
     // Insere a linha na tabela
     tabela.appendChild(linha);
   });
-  // Limita a 10 linhas visíveis (o resto rola)
-  ajustarAlturaTabela();
 }
 
 // Carrega a lista da API e atualiza tabela e prateleira
@@ -617,10 +776,10 @@ async function carregarCatalogo(animarUltimo: boolean = false): Promise<void> {
   try {
     // Busca os dados e garante a ordem do mais antigo para o mais novo
     const lista = (await buscarMedicamentos()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
-    // ALTERADO: guarda a lista completa e desenha a tabela respeitando o que já está digitado na busca
+    // Guarda a lista completa e desenha a tabela respeitando a busca e os filtros já escolhidos
     listaAtual = lista;
     aplicarFiltro();
-    // Atualiza a prateleira (ela sempre mostra os mais recentes, independente da busca)
+    // Atualiza a prateleira (ela sempre mostra os mais recentes, independente da busca e do filtro)
     desenharPrateleira(lista, animarUltimo);
   } catch (erro) {
     // Avisa o usuário e registra o detalhe no console
@@ -682,7 +841,7 @@ modalConfirmar.addEventListener("click", async () => {
   }
 });
 
-// ---------- 7) Cadastro (botão "Cadastrar lote") ----------
+// ---------- 7) Cadastro (botão "Cadastrar") ----------
 
 // Devolve o frasco grande e o formulário ao estado inicial
 function limparTudo(): void {
@@ -692,8 +851,6 @@ function limparTudo(): void {
   rotuloNome.textContent = "Nome do medicamento";
   rotuloLote.textContent = "—";
   rotuloValidade.textContent = "--/--/----";
-  // A faixa azul volta ao nome do sistema
-  atualizarFaixaTipo();
   // Remove o selo de situação
   frasco.classList.remove("ok", "alerta", "vencido");
   // Zera a contagem
@@ -707,9 +864,7 @@ formulario.addEventListener("submit", async (evento) => {
 
   // Monta o objeto com o que foi digitado
   const novo: Medicamento = {
-    tipo: campoTipo.value,
     nome: campoNome.value.trim(),
-    principio_ativo: campoPrincipio.value.trim(),
     lote: campoLote.value.trim(),
     validade: campoValidade.value,
     preco_unitario: parseFloat(campoPreco.value) || 0,

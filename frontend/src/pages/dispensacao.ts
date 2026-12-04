@@ -4,7 +4,7 @@
 //   1) Ao abrir, mostra as PRESCRIÇÕES recebidas na fila (a mais antiga primeiro).
 //   2) Ao clicar numa prescrição, abre a tela de dispensação com setor, leito, paciente
 //      e medicamentos EXATAMENTE como vieram da prescrição recebida.
-//   3) Check-in -> registra a dispensação -> a prescrição sai da fila.
+//   3) Check-in -> associa ao usuário logado -> registra a dispensação -> a prescrição sai da fila.
 // ============================================================
 
 // As prescrições vêm do módulo compartilhado (o mesmo usado pela página Início)
@@ -22,6 +22,72 @@ import {
 const API_BASE: string = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS: string = `${API_BASE}/medicamentos`;
 const API_DISPENSACOES: string = `${API_BASE}/dispensacoes`;
+
+// Chave local para espelhar as dispensações registradas com o usuário logado
+const CHAVE_HISTORICO_DISPENSACOES: string = "farmahosp_historico_dispensacoes";
+
+// ============================================================================
+// [BLOCO DE TESTE — USUÁRIO LOGADO SIMULADO]
+// ----------------------------------------------------------------------------
+// Para testar a associação da dispensação ao usuário logado e o envio para o
+// histórico antes de conectar ao login real (meulogin.ts / auth):
+//   - Mude `USAR_USUARIO_TESTE` para `false` quando quiser usar o login real.
+//   - Altere os dados de `USUARIO_LOGADO_TESTE` se quiser simular outro operador.
+// ============================================================================
+interface UsuarioLogado {
+  funcionario_id: number;
+  nome: string;
+  matricula: string;
+  email: string;
+  status: string;
+}
+
+const USAR_USUARIO_TESTE: boolean = true;
+
+const USUARIO_LOGADO_TESTE: UsuarioLogado = {
+  funcionario_id: 2,
+  nome: "Carlos Eduardo Mendes",
+  matricula: "FARM002",
+  email: "carlos.mendes@farmahosp.com.br",
+  status: "Ativo",
+};
+
+function obterUsuarioLogado(): UsuarioLogado | null {
+  if (USAR_USUARIO_TESTE) {
+    return { ...USUARIO_LOGADO_TESTE };
+  }
+
+  // TODO: Substituir pela leitura real da sessão quando integrar o login definitivo
+  const bruto =
+    window.localStorage.getItem("farmahosp_usuario_logado") ??
+    window.sessionStorage.getItem("farmahosp_usuario_logado");
+  if (!bruto) return null;
+
+  try {
+    const parsed = JSON.parse(bruto) as Record<string, unknown>;
+    const idBruto = parsed.funcionario_id ?? parsed.id;
+    const funcionarioId = Number(idBruto);
+    const nome = String(parsed.nome ?? "").trim();
+    const matricula = String(parsed.matricula ?? "").trim();
+
+    if (!Number.isInteger(funcionarioId) || funcionarioId <= 0 || !nome || !matricula) {
+      return null;
+    }
+
+    return {
+      funcionario_id: funcionarioId,
+      nome,
+      matricula,
+      email: String(parsed.email ?? "").trim(),
+      status: String(parsed.status ?? "Ativo").trim() || "Ativo",
+    };
+  } catch {
+    return null;
+  }
+}
+// ============================================================================
+// [FIM DO BLOCO DE TESTE — USUÁRIO LOGADO SIMULADO]
+// ============================================================================
 
 // Quantos dias antes do vencimento o lote recebe o selo "Vence em breve"
 const DIAS_ALERTA: number = 30;
@@ -85,13 +151,35 @@ interface LinhaResumo {
   subtotal: number;
 }
 
-// Dados congelados para o check-in
+// Dados congelados para o check-in (já vinculados ao usuário logado)
 interface ResumoCheckin {
   linhas: LinhaResumo[];
   leito: string;
   setor: string;
   paciente: string;
   total: number;
+  usuario: UsuarioLogado;
+}
+
+// Registro salvo no histórico local para rastrear o responsável da dispensação
+interface RegistroHistoricoDispensacao {
+  id: string;
+  registradoEm: string;
+  prescricaoId: number | null;
+  setor: string;
+  leito: string;
+  paciente: string;
+  valor_total: number;
+  usuario: UsuarioLogado;
+  itens: Array<{
+    medicamento_id: number;
+    nome: string;
+    lote: string;
+    validade: string;
+    quantidade: number;
+    preco_unitario: number;
+    subtotal: number;
+  }>;
 }
 
 // ---------- Funções de apoio ----------
@@ -146,6 +234,39 @@ function calcularSubtotal(preco: number, quantidade: number): number {
   return (Math.round(preco * 100) * quantidade) / 100;
 }
 
+// Grava o registro da dispensação associado ao usuário logado no histórico local
+function registrarNoHistorico(resumo: ResumoCheckin, prescricaoId: number | null): void {
+  const novoRegistro: RegistroHistoricoDispensacao = {
+    id: `disp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    registradoEm: new Date().toISOString(),
+    prescricaoId,
+    setor: resumo.setor,
+    leito: resumo.leito,
+    paciente: resumo.paciente,
+    valor_total: resumo.total,
+    usuario: resumo.usuario,
+    itens: resumo.linhas.map((l) => ({
+      medicamento_id: l.medicamento.id,
+      nome: l.medicamento.nome,
+      lote: l.medicamento.lote,
+      validade: l.medicamento.validade,
+      quantidade: l.quantidade,
+      preco_unitario: l.medicamento.preco,
+      subtotal: l.subtotal,
+    })),
+  };
+
+  try {
+    const bruto = window.localStorage.getItem(CHAVE_HISTORICO_DISPENSACOES);
+    const listaAtual = bruto ? (JSON.parse(bruto) as RegistroHistoricoDispensacao[]) : [];
+    const historico = Array.isArray(listaAtual) ? listaAtual : [];
+    historico.unshift(novoRegistro);
+    window.localStorage.setItem(CHAVE_HISTORICO_DISPENSACOES, JSON.stringify(historico));
+  } catch (erro) {
+    console.warn("Não foi possível salvar o registro no histórico local:", erro);
+  }
+}
+
 // ---------- Referências aos elementos da tela ----------
 
 // Tela 1: fila de prescrições recebidas
@@ -183,6 +304,20 @@ const checkinTotal = obter<HTMLElement>("checkin-total");
 const checkinErro = obter<HTMLElement>("checkin-erro");
 const checkinVoltar = obter<HTMLButtonElement>("checkin-voltar");
 const checkinConfirmar = obter<HTMLButtonElement>("checkin-confirmar");
+
+// Campo de conferência do usuário responsável dentro do resumo do check-in
+const resumoCheckinDl = modal.querySelector<HTMLDListElement>(".disp-resumo");
+let checkinResponsavel: HTMLElement | null = null;
+if (resumoCheckinDl) {
+  const linhaResponsavel = document.createElement("div");
+  const dt = document.createElement("dt");
+  dt.textContent = "Responsável";
+  const dd = document.createElement("dd");
+  dd.id = "checkin-responsavel";
+  linhaResponsavel.append(dt, dd);
+  resumoCheckinDl.appendChild(linhaResponsavel);
+  checkinResponsavel = dd;
+}
 
 // ---------- Estado da página ----------
 
@@ -667,6 +802,11 @@ btnLimpar.addEventListener("click", () => {
 
 // Confere tudo antes de abrir o check-in. Devolve o resumo ou uma mensagem de erro.
 function validarPrescricao(): { erro: string } | ResumoCheckin {
+  const usuario = obterUsuarioLogado();
+  if (!usuario) {
+    return { erro: "Nenhum usuário logado encontrado. Faça login para finalizar a dispensação." };
+  }
+
   if (!prescricaoAtual) return { erro: "Abra uma prescrição para dispensar." };
 
   const setor = SETORES[campoSetor.value];
@@ -704,7 +844,7 @@ function validarPrescricao(): { erro: string } | ResumoCheckin {
 
   const total = linhas.reduce((soma, l) => soma + l.subtotal, 0);
   const leito = `${setor.prefixo}-${String(numeroLeito).padStart(2, "0")}`;
-  return { linhas, leito, setor: setor.nome, paciente: prescricaoAtual.paciente, total };
+  return { linhas, leito, setor: setor.nome, paciente: prescricaoAtual.paciente, total, usuario };
 }
 
 // Cria uma célula de texto para a tabela do check-in
@@ -727,6 +867,9 @@ btnFinalizar.addEventListener("click", () => {
   checkinSetor.textContent = resultado.setor;
   checkinLeito.textContent = resultado.leito;
   checkinPaciente.textContent = resultado.paciente;
+  if (checkinResponsavel) {
+    checkinResponsavel.textContent = `${resultado.usuario.nome} (${resultado.usuario.matricula})`;
+  }
   checkinItens.innerHTML = "";
   resultado.linhas.forEach((l) => {
     const tr = document.createElement("tr");
@@ -766,21 +909,38 @@ document.addEventListener("keydown", (evento) => {
 
 checkinConfirmar.addEventListener("click", async () => {
   if (!resumoAtual || enviando) return;
+
+  const usuarioAtual = obterUsuarioLogado() ?? resumoAtual.usuario;
+  if (!usuarioAtual) {
+    checkinErro.textContent = "Sessão inválida. Faça login novamente antes de confirmar a dispensação.";
+    return;
+  }
+
   enviando = true;
   checkinConfirmar.disabled = true;
   checkinVoltar.disabled = true;
   checkinConfirmar.textContent = "Registrando...";
   checkinErro.textContent = "";
 
-  const { linhas, leito, total } = resumoAtual;
+  const { linhas, leito, setor, paciente, total } = resumoAtual;
+  const prescricaoId = prescricaoAtual?.id ?? null;
 
   try {
     const resposta = await fetch(API_DISPENSACOES, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        funcionario_id: usuarioAtual.funcionario_id,
         leito,
+        setor,
+        paciente,
+        prescricao_id: prescricaoId,
         valor_total: total,
+        usuario_nome: usuarioAtual.nome,
+        usuario_matricula: usuarioAtual.matricula,
+        usuario_email: usuarioAtual.email,
+        responsavel: `${usuarioAtual.nome} (${usuarioAtual.matricula})`,
+        usuario: usuarioAtual,
         itens: linhas.map((l) => ({
           medicamento_id: l.medicamento.id,
           quantidade: l.quantidade,
@@ -801,6 +961,9 @@ checkinConfirmar.addEventListener("click", async () => {
       throw new Error(detalhe || `Falha ao registrar (status ${resposta.status}).`);
     }
 
+    // Registra no histórico local com os dados do usuário logado
+    registrarNoHistorico({ ...resumoAtual, usuario: usuarioAtual }, prescricaoId);
+
     // Sucesso: a prescrição foi atendida, então sai da fila
     if (prescricaoAtual) await removerPrescricao(prescricaoAtual.id);
 
@@ -809,7 +972,9 @@ checkinConfirmar.addEventListener("click", async () => {
     modal.classList.remove("aberto");
     resumoAtual = null;
     fecharDispensacao();
-    mostrarMensagem(`Dispensação registrada para ${leito}. Ela já está no Histórico.`);
+    mostrarMensagem(
+      `Dispensação registrada para ${leito} por ${usuarioAtual.nome} (${usuarioAtual.matricula}). Ela já está no Histórico.`,
+    );
     await carregarMedicamentos(); // atualiza os saldos
   } catch (erro) {
     checkinErro.textContent = erro instanceof Error ? erro.message : "Não foi possível registrar a dispensação.";

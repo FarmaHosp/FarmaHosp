@@ -25,21 +25,15 @@
           <li><a class="menu__link" href="./catalogo.html" aria-current="page">Catálogo</a></li>
           <li><a class="menu__link" href="./dispensacao.html">Dispensação</a></li>
           <li><a class="menu__link" href="./historico.html">Histórico</a></li>
+          <li><a class="menu__link" href="./meulogin.html">Meu Login</a></li>
         </ul>
 
-        <a href="./index.html" class="btn-sair">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-            <polyline points="16 17 21 12 16 7"></polyline>
-            <line x1="21" y1="12" x2="9" y2="12"></line>
-          </svg>
-          Sair
-        </a>
+       
       </nav>
     </div>
   </header>
 
-  <main class="container layout"> <!-- Área principal: duas colunas que ocupam a tela -->
+  <main class="container layout"> <!-- Área principal: duas colunas (cadastro um pouco mais estreito, catálogo um pouco mais largo) -->
 
     <!-- ===== COLUNA DA ESQUERDA: cadastro + frasco + prateleira ===== -->
     <div class="coluna-esquerda"> <!-- Coluna da esquerda -->
@@ -53,22 +47,9 @@
         <div class="container-cadastro"> <!-- Container que agrupa o formulário -->
           <form id="form-lote" class="formulario"> <!-- Formulário de novo lote -->
 
-            <!-- Seleção do tipo: referência, genérico ou similar -->
-            <label class="campo-destaque" for="tipo-medicamento">Tipo de Medicamento
-              <select id="tipo-medicamento" required>
-                  <option value="">Selecione o tipo</option>
-                  <option value="referencia">Referência</option>
-                  <option value="generico">Genérico</option>
-                  <option value="similar">Similar</option>
-              </select>
-            </label>
 
-            <label>Nome do Medicamento
+            <label>Nome do Medicamento/<br>Princípio Ativo
               <input id="nome-medicamento" type="text" placeholder="Ex.: Clavulin" required /> <!-- Nome comercial -->
-            </label>
-
-            <label>Princípio Ativo
-              <input id="principio-ativo" type="text" placeholder="Ex.: Amoxicilina 500mg + Clavulanato de Potássio 125mg" required /> <!-- Princípio ativo -->
             </label>
 
             <label>Lote
@@ -103,7 +84,7 @@
               <div class="frasco-corpo"> <!-- Corpo do frasco -->
                 <div class="frasco-vidro"></div> <!-- Vidro âmbar com brilho -->
                 <div class="rotulo"> <!-- Etiqueta -->
-                  <div id="rotulo-tipo" class="rotulo-topo">FARMAHOSP</div> <!-- Faixa azul: mostra o tipo escolhido -->
+                  <div id="rotulo-tipo" class="rotulo-topo">FARMAHOSP</div> <!-- Faixa azul com o nome do sistema -->
                   <span id="rotulo-nome" class="rotulo-nome">Nome do medicamento</span> <!-- Nome digitado -->
                   <div class="rotulo-linha"><small>LOTE</small><span id="rotulo-lote">—</span></div> <!-- Lote digitado -->
                   <div class="rotulo-linha"><small>VALIDADE</small><span id="rotulo-validade">--/--/----</span></div> <!-- Validade digitada -->
@@ -163,16 +144,76 @@
     />
   </div>
 
-  <div class="tabela-rolagem"> <!-- Rolagem horizontal no celular -->
+  <!-- A tabela tem altura FIXA de 10 linhas; o restante aparece pela barra de rolagem deste quadro (definido no catalogo.css) -->
+  <div class="tabela-rolagem">
     <table> <!-- Tabela de estoque -->
       <thead>
-        <tr><th>Medicamento</th><th>Lote</th><th>Validade</th><th>Preço Unitário</th><th>Quantidade</th><th>Situação</th><th>Excluir</th></tr> <!-- Colunas -->
+        <tr>
+          <th>Medicamento</th>
+          <th>Lote</th>
+          <th>Validade</th>
+          <th>Preço Unitário</th>
+          <th class="th-quantidade">
+            <span class="th-cabecalho__conteudo">
+              Quantidade
+              <button type="button" id="btn-filtro-quantidade" class="btn-filtro" title="Filtrar por quantidade" aria-label="Filtrar por quantidade" aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5h16l-6 7.5V19l-4 2v-8.5L4 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </span>
+          </th>
+          <th class="th-situacao">
+            <span class="th-cabecalho__conteudo">
+              Situação
+              <button type="button" id="btn-filtro-situacao" class="btn-filtro" title="Filtrar por situação" aria-label="Filtrar por situação" aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5h16l-6 7.5V19l-4 2v-8.5L4 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </span>
+          </th>
+          <th>Excluir</th>
+        </tr>
       </thead>
       <tbody id="tabela-estoque"></tbody> <!-- Preenchido pelo TypeScript -->
     </table>
   </div>
 </section>
   </main>
+
+  <!-- NOVO: menu que abre ao clicar no ícone de filtro (fica solto na página; o catalogo.ts posiciona embaixo do ícone) -->
+  <div id="menu-filtro-situacao" class="menu-filtro" role="menu" aria-label="Filtrar por situação" hidden>
+    <button type="button" class="menu-filtro__item" role="menuitemradio" aria-checked="true" data-valor="todas">
+      <span class="menu-filtro__ponto menu-filtro__ponto--todas"></span>Todas
+    </button>
+    <button type="button" class="menu-filtro__item" role="menuitemradio" aria-checked="false" data-valor="vencido">
+      <span class="menu-filtro__ponto menu-filtro__ponto--vencido"></span>Vencidos
+    </button>
+    <button type="button" class="menu-filtro__item" role="menuitemradio" aria-checked="false" data-valor="alerta">
+      <span class="menu-filtro__ponto menu-filtro__ponto--alerta"></span>Perto do vencimento
+    </button>
+    <button type="button" class="menu-filtro__item" role="menuitemradio" aria-checked="false" data-valor="ok">
+      <span class="menu-filtro__ponto menu-filtro__ponto--ok"></span>Válidos
+    </button>
+  </div>
+  
+  <div id="menu-filtro-quantidade" class="menu-filtro" role="dialog" aria-label="Filtrar por quantidade" hidden>
+    <div class="menu-filtro__faixa">
+      <span class="menu-filtro__titulo">Quantidade em estoque</span>
+      <label class="menu-filtro__campo">
+        <span>Menor que</span>
+        <input id="filtro-menor-que" type="number" min="0" step="1" placeholder="Ex.: 20" />
+      </label>
+      <label class="menu-filtro__campo">
+        <span>Maior que</span>
+        <input id="filtro-maior-que" type="number" min="0" step="1" placeholder="Ex.: 100" />
+      </label>
+      <button type="button" id="btn-limpar-quantidade" class="menu-filtro__limpar">Limpar quantidade</button>
+    </div>
+  </div>
+
+    
 
   <div id="modal" class="modal"> <!-- Pop-up de confirmação de exclusão (escondido até abrir) -->
     <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo"> <!-- Caixa do pop-up -->
