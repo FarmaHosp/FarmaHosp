@@ -5,24 +5,36 @@ export const dispensacaoRouter = Router();
 
 // Registrar saída de medicamento vinculada ao funcionário
 dispensacaoRouter.post("/", async (req, res) => {
-  const { funcionario_id, leito, itens } = req.body || {};
+    const { funcionario_id, prescricao_id } = req.body || {};
 
-  if (!funcionario_id || !leito || !Array.isArray(itens) || itens.length === 0) {
-    return res.status(400).json({
-      erro: "funcionario_id, leito e uma lista de itens são obrigatórios."
-    });
-  }
+    if (
+        !Number.isInteger(funcionario_id) ||
+        funcionario_id <= 0 ||
+        !Number.isInteger(prescricao_id) ||
+        prescricao_id <= 0
+    ) {
+        return res.status(400).json({
+            erro: "funcionario_id e prescricao_id devem ser números inteiros positivos."
+        });
+    }
 
-  try {
-    const dispensacao = await dispensacaoRepository.registrar({
-      funcionario_id,
-      leito,
-      itens
-    });
-    return res.status(201).json(dispensacao);
-  } catch (erro: any) {
-    return res.status(400).json({ erro: erro.message || "Erro ao registrar dispensação." });
-  }
+    try {
+        const dispensacao = await dispensacaoRepository.registrar({
+            funcionario_id,
+            prescricao_id
+        });
+
+        return res.status(201).json(dispensacao);
+
+    } catch (erro: any) {
+        const mensagem = erro.message || "Erro ao registrar dispensação.";
+
+        if (mensagem === "Prescrição não encontrada.") {
+            return res.status(404).json({ erro: mensagem });
+        }
+
+        return res.status(400).json({ erro: mensagem });
+    }
 });
 
 // Listar histórico completo (funcionário, matrícula, medicamento, data e hora)
