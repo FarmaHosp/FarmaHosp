@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Adapta ao celular -->
   <title>Início</title> <!-- Título da aba -->
   <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
-   <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
+  <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
   <link rel="stylesheet" href="./css/inicio.css" /> <!-- Estilos desta página -->
   <link rel="stylesheet" href="./css/funcionalidades.css">
+  <!-- Estilos dos quadros "Relação de Medicamentos" e "Prescrições" -->
+  <link rel="stylesheet" href="./css/inicio-paineis.css" />
 </head>
 <body> <!-- Conteúdo visível -->
 <header class="cabecalho">
@@ -17,6 +19,8 @@
         <img src="./img/index/favicon-arredondado.png" alt="Logo FarmaHosp" class="marca__logo" width="36" height="36">
         <span class="marca__nome">Farma<strong>Hosp</strong></span>
       </a>
+
+      <!-- O relógio (data e hora) é criado aqui, no meio, pelo relogio.js -->
 
       <!-- Navegação -->
       <nav class="menu" aria-label="Navegação principal">
@@ -40,30 +44,67 @@
   </header>
 
   <main class="conteudo-principal">
+
+    <!-- ===== KPIs: os números e os textos de rodapé são preenchidos pelo inicio.ts ===== -->
     <section class="metricas" aria-label="Indicadores principais">
       <article class="kpi kpi--verde">
         <span class="kpi__rotulo">Itens em estoque</span>
-        <strong class="kpi__valor">1.248</strong>
-        <span class="kpi__rodape kpi__rodape--positivo">8,4% este mês</span>
+        <strong class="kpi__valor" id="kpi-estoque-valor">—</strong>
+        <span class="kpi__rodape" id="kpi-estoque-rodape">Carregando...</span>
       </article>
 
       <article class="kpi kpi--ambar">
         <span class="kpi__rotulo">Alertas de validade</span>
-        <strong class="kpi__valor">03</strong>
-        <span class="kpi__rodape">Requerem revisão</span>
-      </article>
-
-      <article class="kpi kpi--vermelho">
-        <span class="kpi__rotulo">Dispensações hoje</span>
-        <strong class="kpi__valor">28</strong>
-        <span class="kpi__rodape kpi__rodape--positivo">12% vs. ontem</span>
+        <strong class="kpi__valor" id="kpi-alertas-valor">—</strong>
+        <span class="kpi__rodape" id="kpi-alertas-rodape">Carregando...</span>
       </article>
 
       <article class="kpi kpi--azul">
         <span class="kpi__rotulo">Lotes ativos</span>
-        <strong class="kpi__valor">42</strong>
-        <span class="kpi__rodape">5 categorias</span>
+        <strong class="kpi__valor" id="kpi-lotes-valor">—</strong>
+        <span class="kpi__rodape" id="kpi-lotes-rodape">Carregando...</span>
       </article>
+
+      <article class="kpi kpi--vermelho">
+        <span class="kpi__rotulo">Dispensações hoje</span>
+        <strong class="kpi__valor" id="kpi-dispensacoes-valor">—</strong>
+        <span class="kpi__rodape" id="kpi-dispensacoes-rodape">Carregando...</span>
+      </article>
+    </section>
+
+    <!-- ===== Dois quadros lado a lado (mesma altura), abaixo dos KPIs ===== -->
+    <section class="paineis" aria-label="Resumo do estoque e prescrições">
+
+      <!-- Quadro da ESQUERDA: gráfico de rosca (% por categoria). "painel--azul" = faixa azul no topo -->
+      <article class="painel painel--azul" aria-labelledby="titulo-relacao">
+        <header class="painel__cabecalho">
+          <h2 class="painel__titulo" id="titulo-relacao">Relação de Medicamentos</h2>
+          <span class="painel__sub">% de unidades em estoque, por categoria</span>
+        </header>
+
+        <!-- O gráfico (no meio) e a legenda (embaixo, em 2 colunas) são desenhados aqui pelo inicio.ts -->
+        <div id="rosca" class="rosca"></div>
+      </article>
+
+      <!-- Quadro da DIREITA: prescrições recebidas. "painel--vermelho" = faixa vermelha no topo -->
+      <article class="painel painel--vermelho" aria-labelledby="titulo-prescricoes">
+        <header class="painel__cabecalho">
+          <h2 class="painel__titulo" id="titulo-prescricoes">Prescrições</h2>
+          <span class="painel__selo" id="prescricoes-contador">0 pendentes</span>
+        </header>
+
+        <!-- Cada prescrição (card clicável: setor, leito, paciente e medicamentos) é desenhada aqui pelo inicio.ts -->
+        <ul id="lista-prescricoes" class="prescricoes"></ul>
+
+        <p id="prescricoes-aviso" class="painel__aviso" role="status" aria-live="polite"></p>
+
+        <!-- Só aparecem enquanto os dados forem de exemplo (USAR_MOCK_PRESCRICOES = true) -->
+        <div class="painel__rodape">
+          <button type="button" id="btn-simular" class="painel__botao">Simular nova prescrição</button>
+          <span id="prescricoes-nota" class="painel__nota">Dados de exemplo: aguardando o back-end</span>
+        </div>
+      </article>
+
     </section>
   </main>
 
@@ -80,5 +121,11 @@
       </nav>
     </div>
   </footer>
-  <script type="module" src="./dist/pages/catalogo.js"></script> <!-- Lógica desta página -->
+
+  <!-- Relógio do cabeçalho (use esta mesma linha em todas as páginas) -->
+  <script type="module" src="./dist/pages/relogio.js"></script>
+  <!-- Lógica desta página (importa o prescricoes.js, que é gerado pelo mesmo "npx tsc") -->
+  <script type="module" src="./dist/pages/inicio.js"></script>
   <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->
+</body>
+</html>

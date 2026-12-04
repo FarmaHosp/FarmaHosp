@@ -1,24 +1,35 @@
 :root {
-  --farm: rgb(177, 0, 0);
-  --hosp: rgb(0, 140, 255);
-  --primaria: #7a0b0b;
-  --primaria-escura: #5e0808;
-  --primaria-clara: #f4e3e3;
-  --menta: #8ee6d9;
-  --ambar: #f5a524;
-  --tinta: #0f2e33;
-  --texto-suave: #52676b;
-  --texto-fraco: #7b8d90;
-  --linha: #d3e2e0;
-  --campo: #f0f6f5;
-  --branco: #ffffff;
-  --erro: #c62828;
-  --erro-fundo: #fdf1f0;
-  --sucesso: #1b6b3a;
-  --sucesso-fundo: #e6f6ec;
+  --jj-vermelho: #EB1700;
+  --jj-verde: #468254;
+  --jj-carvao: #312C2A;
+  --jj-areia: #F9F8F7;
+  --einstein-azul: #1774DE;
+  --einstein-azul-brilho: #1C7CF9;
+  --einstein-gelo: #DFECFB;
+  --einstein-marinho: #061D38;
+  --einstein-superficie: #F6F7F9;
 
-  --fonte-titulo: 'Figtree', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --fonte-corpo: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --farm: var(--jj-vermelho);
+  --farma: var(--jj-vermelho);
+  --hosp: var(--einstein-azul);
+  --primaria: #C21400;
+  --primaria-escura: #8F0E00;
+  --primaria-clara: #FDECE9;
+  --menta: var(--jj-verde);
+  --ambar: #D98200;
+  --tinta: var(--einstein-marinho);
+  --texto-suave: #4A5B6D;
+  --texto-fraco: #6E7F91;
+  --linha: #D6E0EC;
+  --campo: var(--einstein-superficie);
+  --branco: #FFFFFF;
+  --erro: var(--jj-vermelho);
+  --erro-fundo: #FDECE9;
+  --sucesso: var(--jj-verde);
+  --sucesso-fundo: #E8F3EB;
+
+  --fonte-titulo: 'Work Sans', 'Inter', 'Johnson Display', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --fonte-corpo: 'Inter', 'Johnson Text', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 *,
@@ -31,14 +42,14 @@ body {
   margin: 0;
   font-family: var(--fonte-corpo);
   color: var(--tinta);
-  background: var(--branco);
+  background: var(--einstein-superficie);
   line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ===== CABEÇALHO ===== */
 .cabecalho {
   background: var(--branco);
-  border-bottom: 1px solid var(--linha);
   width: 100%;
   position: sticky;
   top: 0;
@@ -49,13 +60,13 @@ body {
   content: "";
   display: block;
   width: 100%;
-  height: 5px;
+  height: 4px;
   background: linear-gradient(
-    to right,
-    rgb(104, 0, 0) 10%,
-    rgb(255, 45, 45) 30%,
-    rgb(0, 110, 255) 60%,
-    rgb(104, 0, 0) 100%
+    90deg,
+    var(--jj-vermelho) 0%,
+    var(--jj-vermelho) 42%,
+    var(--einstein-azul-brilho) 58%,
+    var(--einstein-marinho) 100%
   );
 }
 
@@ -70,7 +81,6 @@ body {
   gap: 1.5rem;
 }
 
-/* Marca */
 .marca {
   display: inline-flex;
   align-items: center;
@@ -88,9 +98,9 @@ body {
 .marca__nome {
   font-family: var(--fonte-titulo);
   font-size: 1.45rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--farm);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .marca__nome strong {
@@ -98,7 +108,6 @@ body {
   font-weight: 800;
 }
 
-/* Navegação e Links */
 .menu {
   display: flex;
   align-items: center;
@@ -119,7 +128,7 @@ body {
   padding: 0.55rem 1.15rem;
   border-radius: 999px;
   text-decoration: none;
-  font-family: var(--fonte-corpo);
+  font-family: var(--fonte-titulo);
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--texto-suave);
@@ -128,21 +137,20 @@ body {
 
 .menu__link:hover {
   color: var(--primaria);
-  background: var(--primaria-clara);
+  background: var(--einstein-gelo);
 }
 
-/* Estado Ativo */
 .menu__link--ativo {
+  background: linear-gradient(135deg, var(--primaria), var(--primaria-escura));
+  color: var(--branco);
+  box-shadow: 0 4px 12px rgba(23, 116, 222, 0.22);
+}
+
+.menu__link--ativo:hover {
   background: var(--primaria);
   color: var(--branco);
 }
 
-.menu__link--ativo:hover {
-  background: var(--primaria-escura);
-  color: var(--branco);
-}
-
-/* Botão Sair */
 .btn-sair {
   display: inline-flex;
   align-items: center;
@@ -150,9 +158,9 @@ body {
   padding: 0.5rem 1.15rem;
   border-radius: 999px;
   border: 1px solid var(--linha);
-  background: var(--branco);
+  background: var(--jj-areia);
   color: var(--tinta);
-  font-family: var(--fonte-corpo);
+  font-family: var(--fonte-titulo);
   font-size: 0.9rem;
   font-weight: 700;
   text-decoration: none;
@@ -180,7 +188,7 @@ body {
 }
 
 .kpi {
-  --kpi-cor: var(--sucesso);
+  --kpi-cor: var(--jj-verde);
 
   position: relative;
   display: flex;
@@ -188,9 +196,16 @@ body {
   padding: 1.25rem 1.35rem;
   background: var(--branco);
   border: 1px solid var(--linha);
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 14px rgba(15, 46, 51, 0.04);
+  box-shadow: 0 6px 18px rgba(6, 29, 56, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.kpi:hover {
+  transform: translateY(-2px);
+  border-color: rgba(23, 116, 222, 0.35);
+  box-shadow: 0 10px 24px rgba(6, 29, 56, 0.08);
 }
 
 .kpi::before {
@@ -199,12 +214,12 @@ body {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
+  height: 4px;
   background: var(--kpi-cor);
 }
 
 .kpi--verde {
-  --kpi-cor: var(--sucesso);
+  --kpi-cor: var(--jj-verde);
 }
 
 .kpi--ambar {
@@ -212,15 +227,17 @@ body {
 }
 
 .kpi--vermelho {
-  --kpi-cor: var(--erro);
+  --kpi-cor: var(--jj-vermelho);
 }
 
 .kpi--azul {
-  --kpi-cor: var(--hosp);
+  --kpi-cor: var(--einstein-azul-brilho);
 }
 
 .kpi__rotulo {
-  font-size: 0.85rem;
+  font-family: var(--fonte-titulo);
+  font-size: 0.84rem;
+  font-weight: 600;
   color: var(--texto-suave);
   line-height: 1.3;
 }
@@ -228,10 +245,11 @@ body {
 .kpi__valor {
   margin-top: 0.35rem;
   font-family: var(--fonte-titulo);
-  font-size: 1.7rem;
+  font-size: 1.75rem;
   font-weight: 800;
-  color: var(--tinta);
+  color: var(--einstein-marinho);
   line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .kpi__rodape {
@@ -242,8 +260,8 @@ body {
 }
 
 .kpi__rodape--positivo {
-  color: var(--sucesso);
-  font-weight: 600;
+  color: var(--jj-verde);
+  font-weight: 700;
 }
 
 /* ===== RESPONSIVIDADE ===== */
@@ -278,4 +296,23 @@ body {
   .metricas {
     grid-template-columns: 1fr;
   }
+}
+
+/* ============================================================
+   inicio-paineis.css (complemento unificado)
+   ============================================================ */
+.paineis {
+  --p-tinta: #061D38;
+  --p-suave: #4A5B6D;
+  --p-linha: #D6E0EC;
+  --p-fundo-suave: #F9F8F7;
+  --p-azul: #1774DE;
+  --p-vermelho: #EB1700;
+  --p-vinho: #8F0E00;
+  --p-verde: #468254;
+}
+
+.kpi__rodape--negativo {
+  color: var(--jj-vermelho);
+  font-weight: 700;
 }

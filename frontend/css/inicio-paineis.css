@@ -1,0 +1,411 @@
+/* ============================================================
+   inicio-paineis.css
+   Quadros "Relação de Medicamentos" e "Prescrições" (página Início)
+   ============================================================ */
+
+/* ===== Trava da tela na altura do viewport (sem scroll da página) ===== */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  font-family: 'Inter', 'Johnson Text', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  color: #061D38;
+  background: #F6F7F9;
+}
+
+@media (min-width: 901px) {
+  body {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body > main,
+  body > .container,
+  body > .pagina,
+  .inicio-conteudo {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* ===== Os dois quadros lado a lado, com a MESMA altura ===== */
+.paineis {
+  --p-tinta: #061D38;
+  --p-suave: #4A5B6D;
+  --p-linha: #D6E0EC;
+  --p-fundo-suave: #F9F8F7;
+  --p-azul: #1774DE;
+  --p-azul-brilho: #1C7CF9;
+  --p-gelo: #DFECFB;
+  --p-vermelho: #EB1700;
+  --p-verde: #468254;
+
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.35fr 0.65fr;
+  gap: 1.15rem;
+  margin-top: 1rem;
+  align-items: stretch;
+}
+
+/* ===== Quadro (base) ===== */
+.painel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 1.15rem 1.3rem 0.95rem;
+  background: #FFFFFF;
+  border: 1px solid var(--p-linha);
+  border-top: 4px solid var(--faixa, var(--p-azul));
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(6, 29, 56, 0.05);
+}
+
+.painel--azul {
+  --faixa: var(--p-azul-brilho);
+}
+
+.painel--vermelho {
+  --faixa: var(--p-vermelho);
+}
+
+.painel__cabecalho {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.painel__titulo {
+  margin: 0;
+  font-family: 'Work Sans', 'Inter', 'Johnson Display', system-ui, sans-serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--p-tinta);
+  letter-spacing: -0.015em;
+}
+
+.painel__sub {
+  font-size: 0.82rem;
+  color: var(--p-suave);
+}
+
+.painel__selo {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #FDECE9;
+  color: var(--p-vermelho);
+  font-family: 'Work Sans', 'Inter', sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.painel__aviso {
+  margin: 0;
+  min-height: 1.2rem;
+  color: var(--p-suave);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+/* ===== Rodapé do quadro de prescrições (sempre visível na base) ===== */
+.painel__rodape {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: auto;
+  padding-top: 0.7rem;
+  border-top: 1px dashed var(--p-linha);
+}
+
+.painel__rodape[hidden],
+.painel__botao[hidden],
+.painel__nota[hidden] {
+  display: none;
+}
+
+.painel__botao {
+  padding: 8px 14px;
+  background: var(--p-gelo);
+  color: var(--p-azul);
+  border: 1px solid rgba(23, 116, 222, 0.3);
+  border-radius: 999px;
+  font-family: 'Work Sans', 'Inter', sans-serif;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.painel__botao:hover {
+  background: var(--p-azul);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.painel__nota {
+  font-size: 0.78rem;
+  color: var(--p-suave);
+}
+
+/* ============================================================
+   GRÁFICO DE ROSCA: gráfico em destaque; legenda ao lado
+   ============================================================ */
+.rosca {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 1.5rem;
+}
+
+.rosca > .painel__aviso {
+  width: 100%;
+  text-align: center;
+}
+
+.rosca__grafico {
+  position: relative;
+  flex: 0 0 min(350px, 100%);
+  width: min(350px, 100%);
+  aspect-ratio: 1 / 1;
+  max-height: 100%;
+  margin: 0 auto;
+}
+
+.rosca__grafico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rosca__grafico circle {
+  transition: stroke-width 0.15s ease;
+}
+.rosca__grafico circle:not(:first-child):hover {
+  stroke-width: 7;
+}
+
+.rosca__centro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+.rosca__centro strong {
+  font-family: 'Work Sans', 'Inter', sans-serif;
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--p-tinta);
+}
+.rosca__centro span {
+  font-size: 0.8rem;
+  color: var(--p-suave);
+}
+
+.rosca__legenda {
+  flex: 1 1 260px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.rosca__legenda li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 1rem auto;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+}
+
+.rosca__cor {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.rosca__item-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--p-tinta);
+}
+
+.rosca__item-unidades {
+  color: var(--p-suave);
+}
+
+.rosca__espaco {
+  display: inline-block;
+  width: 100%;
+}
+
+.rosca__pct {
+  min-width: 3.6rem;
+  text-align: right;
+  font-family: 'Work Sans', 'Inter', sans-serif;
+  font-weight: 700;
+  color: var(--p-tinta);
+}
+
+/* ============================================================
+   PRESCRIÇÕES: cards clicáveis (rolagem interna)
+   ============================================================ */
+.prescricoes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.35rem 0 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.presc {
+  flex-shrink: 0;
+  background: var(--p-fundo-suave);
+  border: 1px solid var(--p-linha);
+  border-left: 4px solid var(--p-azul);
+  border-radius: 12px;
+  transition: box-shadow 0.15s ease, transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.presc--uti {
+  border-left-color: var(--p-vermelho);
+}
+
+.presc--enfermaria {
+  border-left-color: var(--p-azul-brilho);
+}
+
+.presc:hover {
+  background: #FFFFFF;
+  border-color: rgba(23, 116, 222, 0.35);
+  box-shadow: 0 6px 16px rgba(6, 29, 56, 0.1);
+  transform: translateY(-1px);
+}
+
+.presc__link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.78rem 1rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 12px;
+}
+
+.presc__link:focus-visible {
+  outline: 3px solid #D98200;
+  outline-offset: 2px;
+}
+
+.presc__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.presc__setor {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--p-azul);
+  color: #FFFFFF;
+  font-family: 'Work Sans', 'Inter', sans-serif;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.presc--uti .presc__setor {
+  background: var(--p-vermelho);
+}
+
+.presc__leito {
+  color: var(--p-tinta);
+}
+
+.presc__tempo {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--p-suave);
+}
+
+.presc__paciente {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--p-tinta);
+}
+
+.presc__meds {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.88rem;
+  color: #312C2A;
+}
+
+.presc__acao {
+  align-self: flex-end;
+  font-family: 'Work Sans', 'Inter', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--p-azul);
+}
+
+.presc__vazio {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  color: var(--p-suave);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 900px) {
+  html,
+  body {
+    height: auto;
+    overflow: auto;
+  }
+
+  .paineis {
+    grid-template-columns: 1fr;
+  }
+
+  .painel {
+    height: auto;
+  }
+
+  .prescricoes {
+    max-height: 420px;
+  }
+}
+
+@media (max-width: 520px) {
+  .rosca__legenda {
+    grid-template-columns: 1fr;
+  }
+}

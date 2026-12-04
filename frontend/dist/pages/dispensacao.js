@@ -1,9 +1,13 @@
 // ============================================================
 // dispensacao.ts - Página "Dispensação de Fármacos" (FarmaHosp)
-// Responsável por: listar só os medicamentos DENTRO DA VALIDADE,
-// montar a prescrição (vários medicamentos + quantidades), calcular
-// o total, mostrar a tela de check-in e registrar a dispensação.
+// Fluxo:
+//   1) Ao abrir, mostra as PRESCRIÇÕES recebidas na fila (a mais antiga primeiro).
+//   2) Ao clicar numa prescrição, abre a tela de dispensação com setor, leito, paciente
+//      e medicamentos EXATAMENTE como vieram da prescrição recebida.
+//   3) Check-in -> registra a dispensação -> a prescrição sai da fila.
 // ============================================================
+// As prescrições vêm do módulo compartilhado (o mesmo usado pela página Início)
+import { CHAVE_PRESCRICOES, buscarPrescricoes, ordenarPorPrioridade, removerPrescricao, tempoRelativo, } from "./prescricoes.js";
 // Endereços da API (back-end)
 const API_BASE = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS = `${API_BASE}/medicamentos`;
@@ -17,6 +21,11 @@ const LEITO_MAX = 5;
 const SETORES = {
     enfermaria: { nome: "Enfermaria", prefixo: "ENF" },
     uti: { nome: "UTI", prefixo: "UTI" },
+};
+// Converte o setor da prescrição ("UTI" / "Enfermaria") na chave do <select>
+const CHAVE_DO_SETOR = {
+    UTI: "uti",
+    Enfermaria: "enfermaria",
 };
 const TEXTO_SITUACAO = {
     ok: "Válido",
@@ -49,7 +58,7 @@ function limparNome(nome) {
         .replace(/\s{2,}/g, " ")
         .trim();
 }
-// Remove acentos e maiúsculas (para a busca)
+// Remove acentos e maiúsculas (para a busca e para comparar nomes)
 function normalizar(texto) {
     return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
@@ -71,11 +80,23 @@ function calcularSubtotal(preco, quantidade) {
     return (Math.round(preco * 100) * quantidade) / 100;
 }
 // ---------- Referências aos elementos da tela ----------
+// Tela 1: fila de prescrições recebidas
+const telaPrescricoes = obter("tela-comandas");
+const gradePrescricoes = obter("grade-comandas");
+const contadorPrescricoes = obter("comandas-contador");
+const avisoPrescricoesFila = obter("aviso-comandas");
+const mensagemPrescricoes = obter("mensagem-comandas");
+// Tela 2: dispensação
+const telaDispensar = obter("tela-dispensar");
 const campoBuscaVitrine = obter("busca-vitrine");
 const avisoVitrine = obter("aviso-vitrine");
 const grade = obter("grade-medicamentos");
+const btnVoltarPrescricoes = obter("btn-voltar-comandas");
+const origemPrescricao = obter("prescricao-origem");
 const campoSetor = obter("setor");
 const campoLeito = obter("leito");
+const campoPaciente = obter("paciente");
+const avisoPrescricao = obter("aviso-prescricao");
 const listaCarrinho = obter("lista-carrinho");
 const totalEl = obter("total");
 const mensagem = obter("mensagem");
@@ -85,6 +106,7 @@ const btnLimpar = obter("btn-limpar");
 const modal = obter("modal-checkin");
 const checkinSetor = obter("checkin-setor");
 const checkinLeito = obter("checkin-leito");
+const checkinPaciente = obter("checkin-paciente");
 const checkinItens = obter("checkin-itens");
 const checkinTotal = obter("checkin-total");
 const checkinErro = obter("checkin-erro");
@@ -93,25 +115,120 @@ const checkinConfirmar = obter("checkin-confirmar");
 // ---------- Estado da página ----------
 // Medicamentos que podem ser dispensados (dentro da validade e com saldo)
 let disponiveis = [];
-// Prescrição em montagem
+// Prescrições recebidas e a que está aberta no momento
+let prescricoes = [];
+let prescricaoAtual = null;
+// Itens da dispensação em montagem
 let carrinho = [];
 let proximoUid = 1;
-// Linhas e dados congelados para o check-in aberto no momento
+// Dados congelados para o check-in aberto no momento
 let resumoAtual = null;
 // Evita enviar a mesma dispensação duas vezes
 let enviando = false;
+// Prescrição que veio destacada do Início (?prescricao=ID)
+const idDestacado = Number(new URLSearchParams(window.location.search).get("prescricao")) || null;
 // ---------- Mensagens ----------
 let temporizadorMensagem = 0;
-// Mostra uma mensagem de sucesso ou de erro por alguns segundos
+// Mostra uma mensagem de sucesso ou de erro por alguns segundos (nas duas telas)
 function mostrarMensagem(texto, erro = false) {
     window.clearTimeout(temporizadorMensagem);
+    const classe = erro ? "mensagem erro" : "mensagem sucesso";
     mensagem.textContent = texto;
-    mensagem.className = erro ? "mensagem erro" : "mensagem sucesso";
+    mensagem.className = classe;
+    mensagemPrescricoes.textContent = texto;
+    mensagemPrescricoes.className = classe;
     temporizadorMensagem = window.setTimeout(() => {
         mensagem.textContent = "";
         mensagem.className = "mensagem";
+        mensagemPrescricoes.textContent = "";
+        mensagemPrescricoes.className = "mensagem";
     }, erro ? 6000 : 5000);
 }
+// ============================================================
+// TELA 1 - PRESCRIÇÕES RECEBIDAS
+// ============================================================
+// Desenha as prescrições: a mais antiga primeiro (é a que espera há mais tempo)
+function desenharPrescricoes() {
+    gradePrescricoes.innerHTML = "";
+    contadorPrescricoes.textContent = `${prescricoes.length} ${prescricoes.length === 1 ? "pendente" : "pendentes"}`;
+    if (prescricoes.length === 0) {
+        avisoPrescricoesFila.textContent = "Nenhuma prescrição pendente.";
+        return;
+    }
+    avisoPrescricoesFila.textContent = "";
+    const prescricoesOrdenadas = ordenarPorPrioridade(prescricoes);
+    prescricoesOrdenadas.forEach((p, posicao) => {
+        // O cartão inteiro é um botão: clicar abre a dispensação da prescrição
+        const cartaoPrescricao = document.createElement("button");
+        cartaoPrescricao.type = "button";
+        cartaoPrescricao.className = `comanda comanda--${p.setor === "UTI" ? "uti" : "enfermaria"}`;
+        if (p.id === idDestacado)
+            cartaoPrescricao.classList.add("comanda--destaque");
+        cartaoPrescricao.dataset.id = String(p.id);
+        // Cabeçalho: número da prescrição, posição na fila e tempo de espera
+        const cab = document.createElement("div");
+        cab.className = "comanda__cab";
+        const numero = document.createElement("strong");
+        numero.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")}`;
+        const fila = document.createElement("span");
+        fila.className = "comanda__fila";
+        fila.textContent = `${posicao + 1}º da fila`;
+        const tempo = document.createElement("time");
+        tempo.className = "comanda__tempo";
+        tempo.dateTime = p.recebidaEm.toISOString();
+        tempo.textContent = tempoRelativo(p.recebidaEm);
+        cab.append(numero, fila, tempo);
+        // Setor e leito
+        const local = document.createElement("div");
+        local.className = "comanda__local";
+        const setor = document.createElement("span");
+        setor.className = "comanda__setor";
+        setor.textContent = p.setor;
+        const leito = document.createElement("strong");
+        leito.textContent = `Leito ${String(p.leito).padStart(2, "0")}`;
+        local.append(setor, leito);
+        // Paciente
+        const paciente = document.createElement("p");
+        paciente.className = "comanda__paciente";
+        paciente.append("Paciente: ");
+        const nomePaciente = document.createElement("strong");
+        nomePaciente.textContent = p.paciente;
+        paciente.appendChild(nomePaciente);
+        // Medicamentos prescritos
+        const meds = document.createElement("ul");
+        meds.className = "comanda__meds";
+        p.medicamentos.forEach((nome) => {
+            const li = document.createElement("li");
+            li.textContent = nome;
+            meds.appendChild(li);
+        });
+        const acao = document.createElement("span");
+        acao.className = "comanda__acao";
+        acao.textContent = "Clique para dispensar →";
+        cartaoPrescricao.append(cab, local, paciente, meds, acao);
+        cartaoPrescricao.addEventListener("click", () => void abrirDispensacao(p));
+        gradePrescricoes.appendChild(cartaoPrescricao);
+    });
+    // Se o usuário veio de um card do Início, rola até a prescrição dele
+    gradePrescricoes.querySelector(".comanda--destaque")?.scrollIntoView({ block: "center" });
+}
+// Busca as prescrições (exemplo ou API) e redesenha a fila
+async function recarregarPrescricoes() {
+    try {
+        prescricoes = await buscarPrescricoes();
+    }
+    catch (erro) {
+        avisoPrescricoesFila.textContent = "Não foi possível carregar as prescrições.";
+        console.error(erro);
+        return;
+    }
+    // Não mexe na tela se o usuário já está dispensando uma prescrição
+    if (!prescricaoAtual)
+        desenharPrescricoes();
+}
+// ============================================================
+// TELA 2 - DISPENSAÇÃO
+// ============================================================
 // ---------- 1) Medicamentos disponíveis (só dentro da validade) ----------
 // Converte o item da API para o modelo da tela
 function deAPI(m) {
@@ -165,13 +282,15 @@ async function carregarMedicamentos() {
 function desenharVitrine() {
     grade.innerHTML = "";
     const termo = normalizar(campoBuscaVitrine.value.trim());
-    const lista = termo ? disponiveis.filter((m) => normalizar(`${m.nome} ${m.lote}`).includes(termo)) : disponiveis;
-    if (lista.length === 0) {
+    const medicamentosFiltrados = termo
+        ? disponiveis.filter((m) => normalizar(`${m.nome} ${m.lote}`).includes(termo))
+        : disponiveis;
+    if (medicamentosFiltrados.length === 0) {
         avisoVitrine.textContent = termo ? "Nenhum medicamento encontrado." : "Nenhum medicamento disponível no momento.";
         return;
     }
     avisoVitrine.textContent = "";
-    lista.forEach((m) => {
+    medicamentosFiltrados.forEach((m) => {
         const situacao = calcularSituacao(m.validade);
         const cartao = document.createElement("article");
         cartao.className = "disp-card";
@@ -217,7 +336,43 @@ function calcularTotal() {
 function atualizarTotal() {
     totalEl.textContent = formatarPreco(calcularTotal());
 }
-// Cartão da vitrine: adiciona 1 unidade (ou soma 1 se já estiver na prescrição)
+// Monta os itens do carrinho a partir dos medicamentos da prescrição recebida.
+// Para cada nome prescrito procura o lote disponível com a validade MAIS PRÓXIMA (sai primeiro quem vence antes).
+function montarItensPrescritos() {
+    carrinho = [];
+    if (!prescricaoAtual)
+        return;
+    prescricaoAtual.medicamentos.forEach((nomePrescrito) => {
+        const chave = normalizar(nomePrescrito);
+        const candidatosValidos = disponiveis
+            .filter((m) => normalizar(m.nome) === chave)
+            .sort((a, b) => a.validade.localeCompare(b.validade));
+        const escolhido = candidatosValidos[0];
+        // Sem lote disponível, ou nome repetido na prescrição: não cria linha (o aviso mostra o que faltou)
+        if (!escolhido || carrinho.some((item) => item.medicamentoId === escolhido.id))
+            return;
+        carrinho.push({ uid: proximoUid++, medicamentoId: escolhido.id, quantidade: 1, prescrito: true });
+    });
+}
+// Nomes prescritos que NÃO estão na dispensação (sem estoque válido)
+function nomesFaltantes() {
+    if (!prescricaoAtual)
+        return [];
+    return prescricaoAtual.medicamentos.filter((nomePrescrito) => {
+        const chave = normalizar(nomePrescrito);
+        return !carrinho.some((item) => {
+            const m = buscarDisponivel(item.medicamentoId);
+            return item.prescrito && m !== undefined && normalizar(m.nome) === chave;
+        });
+    });
+}
+// Mostra, dentro da prescrição, o aviso do que está faltando
+function atualizarAvisoPrescricao() {
+    const faltantes = nomesFaltantes();
+    avisoPrescricao.textContent =
+        faltantes.length > 0 ? `Sem lote válido em estoque para: ${faltantes.join("; ")}. Não é possível finalizar sem eles.` : "";
+}
+// Vitrine: adiciona 1 unidade (ou soma 1 se já estiver na dispensação)
 function adicionarDaVitrine(m) {
     const existente = carrinho.find((item) => item.medicamentoId === m.id);
     if (existente) {
@@ -228,13 +383,14 @@ function adicionarDaVitrine(m) {
         existente.quantidade += 1;
     }
     else {
-        carrinho.push({ uid: proximoUid++, medicamentoId: m.id, quantidade: 1 });
+        carrinho.push({ uid: proximoUid++, medicamentoId: m.id, quantidade: 1, prescrito: false });
     }
     desenharCarrinho();
 }
 // Desenha a lista "Medicamentos Selecionados"
 function desenharCarrinho() {
     listaCarrinho.innerHTML = "";
+    atualizarAvisoPrescricao();
     // Nenhum medicamento escolhido ainda
     if (carrinho.length === 0) {
         const vazio = document.createElement("li");
@@ -262,16 +418,27 @@ function desenharCarrinho() {
         lote.className = "disp-item__lote";
         lote.textContent = `Lote ${medicamento.lote} · Val. ${formatarData(medicamento.validade)}`;
         info.append(nome, lote);
-        const remover = document.createElement("button");
-        remover.type = "button";
-        remover.className = "disp-item__remover";
-        remover.textContent = "✕";
-        remover.setAttribute("aria-label", `Remover ${medicamento.nome} da prescrição`);
-        remover.addEventListener("click", () => {
-            carrinho = carrinho.filter((outro) => outro.uid !== item.uid);
-            desenharCarrinho();
-        });
-        topo.append(info, remover);
+        // Selo "Prescrito": este item veio da prescrição recebida
+        if (item.prescrito) {
+            const tag = document.createElement("span");
+            tag.className = "disp-item__tag";
+            tag.textContent = "Prescrito";
+            info.appendChild(tag);
+        }
+        topo.appendChild(info);
+        // Itens prescritos são obrigatórios: só os itens extras têm o botão de remover
+        if (!item.prescrito) {
+            const remover = document.createElement("button");
+            remover.type = "button";
+            remover.className = "disp-item__remover";
+            remover.textContent = "✕";
+            remover.setAttribute("aria-label", `Remover ${medicamento.nome} da prescrição`);
+            remover.addEventListener("click", () => {
+                carrinho = carrinho.filter((outro) => outro.uid !== item.uid);
+                desenharCarrinho();
+            });
+            topo.appendChild(remover);
+        }
         linha.appendChild(topo);
         // --- Base: quantidade, preço unitário e subtotal ---
         const base = document.createElement("div");
@@ -323,26 +490,62 @@ function desenharCarrinho() {
     });
     atualizarTotal();
 }
-// Zera a prescrição, o setor e o leito
-function limparTudo() {
+// ---------- Abrir e fechar a tela de dispensação ----------
+// Abre a dispensação de uma prescrição: setor, leito, paciente e medicamentos vêm da prescrição
+async function abrirDispensacao(p) {
+    // Garante que a lista de medicamentos disponíveis já chegou (para achar os lotes prescritos)
+    await carregamentoInicial;
+    prescricaoAtual = p;
+    campoSetor.value = CHAVE_DO_SETOR[p.setor];
+    campoLeito.value = String(p.leito);
+    campoPaciente.value = p.paciente;
+    origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida ${tempoRelativo(p.recebidaEm)}`;
+    campoBuscaVitrine.value = "";
+    montarItensPrescritos();
+    telaPrescricoes.hidden = true;
+    telaDispensar.hidden = false;
+    window.scrollTo({ top: 0 });
+    desenharVitrine();
+    desenharCarrinho();
+}
+// Volta para a lista de prescrições (sem finalizar)
+function fecharDispensacao() {
+    prescricaoAtual = null;
     carrinho = [];
     campoSetor.value = "";
     campoLeito.value = "";
+    campoPaciente.value = "";
+    avisoPrescricao.textContent = "";
     desenharCarrinho();
+    telaDispensar.hidden = true;
+    telaPrescricoes.hidden = false;
+    void recarregarPrescricoes();
 }
+btnVoltarPrescricoes.addEventListener("click", fecharDispensacao);
+// "Restaurar": volta a dispensação ao que veio na prescrição (tira os itens extras e acerta as quantidades)
 btnLimpar.addEventListener("click", () => {
-    limparTudo();
-    mostrarMensagem("Prescrição limpa.");
+    if (!prescricaoAtual)
+        return;
+    montarItensPrescritos();
+    desenharCarrinho();
+    mostrarMensagem("Dispensação restaurada conforme a prescrição.");
 });
 // ---------- 3) Validação e tela de check-in ----------
 // Confere tudo antes de abrir o check-in. Devolve o resumo ou uma mensagem de erro.
 function validarPrescricao() {
+    if (!prescricaoAtual)
+        return { erro: "Abra uma prescrição para dispensar." };
     const setor = SETORES[campoSetor.value];
     if (!setor)
-        return { erro: "Selecione o setor." };
+        return { erro: "Setor inválido na prescrição." };
     const numeroLeito = Number(campoLeito.value);
     if (!Number.isInteger(numeroLeito) || numeroLeito < LEITO_MIN || numeroLeito > LEITO_MAX) {
         return { erro: `Informe um leito de ${LEITO_MIN} a ${LEITO_MAX}.` };
+    }
+    // Todos os medicamentos da prescrição são obrigatórios
+    const faltantes = nomesFaltantes();
+    if (faltantes.length > 0) {
+        return { erro: `Medicamento prescrito sem lote válido em estoque: ${faltantes.join("; ")}.` };
     }
     if (carrinho.length === 0)
         return { erro: "Selecione ao menos um medicamento na lista de disponíveis." };
@@ -350,7 +553,7 @@ function validarPrescricao() {
     for (const item of carrinho) {
         const m = buscarDisponivel(item.medicamentoId);
         if (!m)
-            return { erro: "Um dos medicamentos selecionados não está mais disponível. Remova-o e tente novamente." };
+            return { erro: "Um dos medicamentos selecionados não está mais disponível. Restaure a dispensação e tente novamente." };
         // Trava final: medicamento vencido NUNCA pode ser dispensado
         if (calcularSituacao(m.validade) === "vencido") {
             return { erro: `${m.nome} (lote ${m.lote}) está vencido e não pode ser dispensado.` };
@@ -365,7 +568,7 @@ function validarPrescricao() {
     }
     const total = linhas.reduce((soma, l) => soma + l.subtotal, 0);
     const leito = `${setor.prefixo}-${String(numeroLeito).padStart(2, "0")}`;
-    return { linhas, leito, setor: setor.nome, total };
+    return { linhas, leito, setor: setor.nome, paciente: prescricaoAtual.paciente, total };
 }
 // Cria uma célula de texto para a tabela do check-in
 function celula(texto, classe = "") {
@@ -385,6 +588,7 @@ btnFinalizar.addEventListener("click", () => {
     resumoAtual = resultado;
     checkinSetor.textContent = resultado.setor;
     checkinLeito.textContent = resultado.leito;
+    checkinPaciente.textContent = resultado.paciente;
     checkinItens.innerHTML = "";
     resultado.linhas.forEach((l) => {
         const tr = document.createElement("tr");
@@ -396,7 +600,7 @@ btnFinalizar.addEventListener("click", () => {
     modal.classList.add("aberto");
     checkinConfirmar.focus();
 });
-// Fecha o check-in sem finalizar (a prescrição continua como estava)
+// Fecha o check-in sem finalizar (a dispensação continua como estava)
 function fecharCheckin() {
     if (enviando)
         return;
@@ -449,13 +653,16 @@ checkinConfirmar.addEventListener("click", async () => {
             }
             throw new Error(detalhe || `Falha ao registrar (status ${resposta.status}).`);
         }
-        // Sucesso: fecha o check-in, limpa a prescrição e atualiza os saldos
+        // Sucesso: a prescrição foi atendida, então sai da fila
+        if (prescricaoAtual)
+            await removerPrescricao(prescricaoAtual.id);
+        // Fecha o check-in e volta para a lista de prescrições
         enviando = false;
         modal.classList.remove("aberto");
         resumoAtual = null;
-        limparTudo();
+        fecharDispensacao();
         mostrarMensagem(`Dispensação registrada para ${leito}. Ela já está no Histórico.`);
-        await carregarMedicamentos();
+        await carregarMedicamentos(); // atualiza os saldos
     }
     catch (erro) {
         checkinErro.textContent = erro instanceof Error ? erro.message : "Não foi possível registrar a dispensação.";
@@ -469,7 +676,15 @@ checkinConfirmar.addEventListener("click", async () => {
     }
 });
 // ---------- Início ----------
-// Ao abrir a página, carrega só os medicamentos válidos
+// Ao abrir a página: carrega os medicamentos válidos (necessários para achar os lotes prescritos)
+// e mostra as prescrições recebidas
 desenharCarrinho();
-carregarMedicamentos();
-export {};
+const carregamentoInicial = carregarMedicamentos();
+void recarregarPrescricoes();
+// Atualiza o "há X min" e as novas prescrições a cada 30 segundos
+window.setInterval(() => void recarregarPrescricoes(), 30000);
+// Se outra aba (ex.: Início) criar uma prescrição nova, a fila acompanha na hora
+window.addEventListener("storage", (evento) => {
+    if (evento.key === CHAVE_PRESCRICOES)
+        void recarregarPrescricoes();
+});
