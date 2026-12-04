@@ -1,4 +1,3 @@
-
 /* ===== CORES E TEXTURAS REUTILIZADAS ===== */
 :root {
   --vidro: linear-gradient(90deg, #6e3505 0%, #c9791a 10%, #f2b552 28%, #e69a2e 55%, #b8650f 85%, #5e2c03 100%); /* Vidro âmbar com efeito cilíndrico */
@@ -11,7 +10,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); /* ALTERADO: colunas iguais, pois a tabela agora precisa de mais espaço */
     gap: 16px;
     width: 100%;
     max-width: none;
@@ -35,12 +34,14 @@
     min-height: 0;
 } /* Coluna direita em altura total */
 
+/* ALTERADO: o palco agora ocupa só o espaço do frasco; a prateleira fica com o resto da linha */
 .palco {
-    flex: 1;
+    flex: 0 0 auto;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
-} /* Frasco centralizado no espaço livre */
+    padding: 14px 8px 0;
+} /* Frasco no espaço à esquerda da prateleira */
 
 @media (max-width: 900px) { /* Em telas pequenas */
   body { height: auto; } /* Altura livre */
@@ -48,13 +49,22 @@
 }
 
 .principio-ativo {
-  font-size: 12px; /* ou 0.85em, 0.8rem, etc. */
-  color: #838383;     /* opcional: deixa o texto um pouco mais suave/cinza */
+  font-size: 12px; /* Letra menor que o nome do medicamento */
+  color: #838383;  /* Cinza suave */
 }
 
 h2{
-    color:#050505
+    color:var(--farma);
 }
+
+/* ===== NOVO: FRASCO E PRATELEIRA LADO A LADO ===== */
+.vitrine {
+    display: flex;
+    align-items: flex-end; /* Base do frasco alinhada com a base da prateleira */
+    gap: 24px;
+    margin-top: 20px;
+} /* Frasco à esquerda, prateleira à direita */
+
 /* ===== FORMULÁRIO E TABELA ===== */
 .container-cadastro {
     background: #e9eef7;
@@ -91,6 +101,7 @@ h2{
     align-self: end;
     width: 100%;
     height: 40px;
+    background: var(--farma);
 } /* Botão alinhado à base dos campos "CADASTRAR LOTE" */
 
 input {
@@ -99,6 +110,52 @@ input {
   padding: 0 12px; /* padding vertical zero evita estourar a altura */
   line-height: 42px;
   box-sizing: border-box;
+}
+
+/* ===== NOVO: BARRA DE PESQUISA DO CATÁLOGO ===== */
+.barra-pesquisa {
+    width: 100%;
+    height: 40px;
+    margin: 8px 0 12px; /* Espaço entre o título e a tabela */
+    padding: 0 12px;
+    border: 1px solid #bbb;
+    border-radius: 6px;
+    box-sizing: border-box;
+} /* Campo de busca acima da tabela */
+
+input:focus {
+  border: var(--hosp);
+  outline: 2px solid var(--hosp);
+}
+
+.campo-busca {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.campo-busca .icone-lupa {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-60%); /* Centraliza exatamente no meio da altura */
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: #6b7280;
+  pointer-events: none;
+}
+
+.campo-busca .barra-pesquisa {
+  width: 100%;
+  padding-right: 38px; /* Evita que o texto digitado passe por cima da lupa */
+}
+
+/* NOVO: a tabela rola dentro do cartão da direita, sem esticar a página */
+.coluna-direita .tabela-rolagem {
+    flex: 1;
+    overflow: auto;
 }
 
 .selo {
@@ -134,9 +191,24 @@ input {
     background: #f8d7da;
 } /* Realce ao passar o mouse */
 
+/* NOVO: com o cartão da esquerda mais estreito, o formulário passa para 2 colunas antes */
+@media (max-width: 1300px) {
+  .formulario {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .formulario {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* NOVO: no celular o frasco fica acima da prateleira (não cabe lado a lado) */
+  .vitrine {
+    flex-direction: column;
+    align-items: center;
+  }
+  .prateleira {
+    width: 100%;
   }
 }
 
@@ -233,8 +305,8 @@ input {
     height: 46px; 
     border-radius: 10px 10px 6px 6px; 
     background: var(--tampa); 
-    box-shadow: inset 0 4px 4px rgba(255, 255, 255, 0.9), inset 0 -6px 8px rgba(0, 0, 0, 0.18), 0 2px 3px rgba(0, 0, 0, 0.25); } 
-    /* Tampa com relevo */
+    box-shadow: inset 0 4px 4px rgba(255, 255, 255, 0.9), inset 0 -6px 8px rgba(0, 0, 0, 0.18), 0 2px 3px rgba(0, 0, 0, 0.25); 
+} /* Tampa com relevo */
 
 .frasco-pescoco { 
     width: 128px; 
@@ -249,7 +321,8 @@ input {
     flex-direction: column; 
     align-items: center; 
     justify-content: center; 
-    gap: 12px; width: 210px; 
+    gap: 12px; 
+    width: 210px; 
     height: 250px; 
     padding: 14px 12px; 
 } /* Corpo que guarda etiqueta e contagem */
@@ -390,12 +463,22 @@ input {
     font-size: 28px; 
 } /* Tamanho do selo grande */
 
-/* ===== PRATELEIRA ===== */
+/* ===== PRATELEIRA (agora com 2 andares, ao lado do frasco) ===== */
 .prateleira { 
-    padding: 20px 12px 0; 
-    border-radius: 8px 8px 0 0; 
+    flex: 1;                  /* ALTERADO: ocupa todo o espaço ao lado do frasco */
+    min-width: 0;             /* Permite encolher sem estourar o cartão */
+    display: flex;            /* NOVO: empilha os andares */
+    flex-direction: column;
+    gap: 18px;                /* NOVO: espaço entre um andar e outro */
+    padding: 20px 12px 12px;  /* ALTERADO: agora tem espaço embaixo, pois não encosta mais no fim do cartão */
+    border-radius: 8px;       /* ALTERADO: cantos arredondados nos quatro lados */
     background: linear-gradient(180deg, rgba(11, 94, 215, 0.03), rgba(11, 94, 215, 0.12)); 
 } /* Fundo da parede atrás dos frascos */
+
+.andar { 
+    display: flex; 
+    flex-direction: column; 
+} /* NOVO: um andar = frascos em cima + tábua embaixo */
 
 .frascos-prateleira { 
     position: relative; 
@@ -411,14 +494,14 @@ input {
 .tabua-topo { 
     height: 12px; 
     clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%); 
-    background: linear-gradient(180deg, #e2b57a, #c28a47); 
+    background: linear-gradient(180deg, #f1f1f1, #9c9c9c); 
 } /* Superfície vista de cima */
 
 .tabua-frente { 
     height: 16px; 
     border-radius: 0 0 4px 4px; 
-    background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(0, 0, 0, 0.06) 60px 62px), linear-gradient(180deg, #a8712f, #6f4217); 
-    box-shadow: 0 10px 12px rgba(0, 0, 0, 0.35); 
+    background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(0, 0, 0, 0.06) 60px 62px), linear-gradient(180deg, #a1a1a1, #555555); 
+    box-shadow: 0 8px 8px rgba(0, 0, 0, 0.212); 
 } /* Borda da frente com veios */
 
 /* ===== FRASCOS PEQUENOS DA PRATELEIRA ===== */
@@ -512,9 +595,11 @@ input {
     animation: balancar 0.8s ease-in-out infinite alternate; 
 } /* Repete enquanto carrega */
 
+/* ALTERADO: como o frasco agora fica AO LADO da prateleira, ele precisa ir para o lado (--desloc-x) e para baixo (--queda) */
 @keyframes guardar { 
-    from { transform: translateY(0) scale(1); opacity: 1; } to { transform: translateY(var(--queda, 300px)) scale(0.25); opacity: 0; } 
-} /* Desce até a prateleira (distância calculada no TypeScript) */
+    from { transform: translate(0, 0) scale(1); opacity: 1; } 
+    to { transform: translate(var(--desloc-x, 0px), var(--queda, 300px)) scale(0.25); opacity: 0; } 
+} /* Vai até a prateleira (distâncias calculadas no TypeScript) */
 
 .frasco.guardando { 
     animation: guardar 0.9s ease-in forwards; 
@@ -535,4 +620,3 @@ input {
 .mini.entrando { 
     animation: entrar 0.5s ease-out; 
 } /* Executa uma vez */
-

@@ -42,27 +42,40 @@
 
   <main class="container-layout conteudo">
     <section id="vitrine" class="vitrine">
-      <h2>Medicamentos Disponíveis</h2>
-      <p>Selecione os medicamentos e informe o leito para dispensação.</p>
+      <div class="disp-vitrine">
+        <h2>Medicamentos Disponíveis</h2>
+        <p>Somente lotes dentro da validade e com saldo em estoque. Selecione os medicamentos e informe o leito para dispensação.</p>
+
+        <!-- Busca dentro da vitrine -->
+        <div class="disp-busca">
+          <input id="busca-vitrine" type="search" placeholder="Pesquisar por medicamento ou lote" aria-label="Pesquisar medicamentos disponíveis" />
+        </div>
+
+        <p id="aviso-vitrine" class="disp-aviso" role="status" aria-live="polite"></p>
+
+        <!-- Cartões preenchidos pelo TypeScript (com barra de rolagem) -->
+        <div id="grade-medicamentos" class="disp-grade"></div>
+      </div>
     </section>
 
     <aside class="carrinho" aria-labelledby="titulo-carrinho">
       <h2 id="titulo-carrinho">Prescrição</h2>
-        
-        <label class="campo-destaque" for="tipo-medicamento">Setor 
-            <select id="tipo-medicamento" required>
-                <option value="">Selecione o setor</option>
-                <option value="enfermaria">Enfermaria</option>
-                <option value="uti">UTI</option>
-            </select>
-           </label> 
 
-           <label for="leito">Leito
-            <input type="number" id="leito"  min="1" max="5" required autocomplete="off"> 
-                 </label>
-  
+      <label class="campo-destaque" for="setor">Setor
+        <select id="setor" required>
+          <option value="">Selecione o setor</option>
+          <option value="enfermaria">Enfermaria</option>
+          <option value="uti">UTI</option>
+        </select>
+      </label>
 
-      <ul id="lista-carrinho" class="lista-carrinho"></ul>
+      <label for="leito">Leito
+        <input type="number" id="leito" min="1" max="5" required autocomplete="off">
+      </label>
+
+      <!-- Medicamentos escolhidos na vitrine (o TypeScript desenha aqui) -->
+      <h3 class="disp-subtitulo">Medicamentos Selecionados:</h3>
+      <ul id="lista-carrinho" class="lista-carrinho disp-lista"></ul>
 
       <p class="total">Total <strong id="total">R$ 0,00</strong></p>
 
@@ -74,6 +87,36 @@
       </div>
     </aside>
   </main>
+
+  <!-- Tela de check-in: o usuário confere tudo antes de finalizar de vez -->
+  <div id="modal-checkin" class="disp-modal">
+    <div class="disp-modal__caixa" role="dialog" aria-modal="true" aria-labelledby="checkin-titulo">
+      <h3 id="checkin-titulo">Check-in da dispensação</h3>
+      <p class="disp-modal__sub">Confira as informações. Após confirmar, a dispensação será registrada no Histórico.</p>
+
+      <dl class="disp-resumo">
+        <div><dt>Setor</dt><dd id="checkin-setor"></dd></div>
+        <div><dt>Leito</dt><dd id="checkin-leito"></dd></div>
+      </dl>
+
+      <div class="disp-tabela-rolagem">
+        <table class="disp-tabela">
+          <thead>
+            <tr><th>Medicamento</th><th>Lote</th><th>Validade</th><th class="disp-num">Qtd.</th><th class="disp-num">Unitário</th><th class="disp-num">Subtotal</th></tr>
+          </thead>
+          <tbody id="checkin-itens"></tbody>
+        </table>
+      </div>
+
+      <p class="disp-total">Total <strong id="checkin-total"></strong></p>
+      <p id="checkin-erro" class="disp-erro" role="alert"></p>
+
+      <div class="disp-modal__acoes">
+        <button type="button" id="checkin-voltar" class="disp-btn disp-btn--sec">Voltar e revisar</button>
+        <button type="button" id="checkin-confirmar" class="disp-btn disp-btn--prim">Confirmar dispensação</button>
+      </div>
+    </div>
+  </div>
 
 <footer class="rodape-site">
     <div class="rodape-site__interno">

@@ -14,7 +14,6 @@
     <div class="cabecalho__container">
       <!-- Marca / Logo -->
       <a class="marca" href="./inicio.html">
-        <!-- Ajuste o caminho se a imagem estiver em outra pasta (ex.: ../img/index/logo2.jpg ou outro nome/extensão) -->
         <img src="./img/index/favicon-arredondado.png" alt="Logo FarmaHosp" class="marca__logo" width="36" height="36">
         <span class="marca__nome">Farma<strong>Hosp</strong></span>
       </a>
@@ -42,95 +41,137 @@
 
   <main class="container layout"> <!-- Área principal: duas colunas que ocupam a tela -->
 
+    <!-- ===== COLUNA DA ESQUERDA: cadastro + frasco + prateleira ===== -->
     <div class="coluna-esquerda"> <!-- Coluna da esquerda -->
       <div id="mensagem" class="mensagem" role="alert"></div> <!-- Avisos de sucesso ou erro -->
 
-      <section class="cartao"> <!-- Cartão do catálogo -->
-        <h2>Cadastro de Fármacos</h2> <!-- Título da página -->
+      <section class="cartao"> <!-- Cartão do cadastro e da pré-visualização -->
 
-        <div class="container-cadastro"> <!-- Criando um container para agrupar o formulario -->
-        <form id="form-lote" class="formulario"> <!-- Formulário de novo lote -->
+        <h2>Cadastro de Fármacos</h2> <!-- Título da seção -->
 
-         <!-- Criando um botão de seleção para medicamento referencia/generico -->
-          <label class="campo-destaque" for="tipo-medicamento">Tipo de Medicamento
-            <select id="tipo-medicamento" required>
-                <option value="">Selecione o tipo</option>
-                <option value="referencia">Referência</option>
-                <option value="generico">Genérico</option>
-                <option value="similar">Similar</option>
-            </select>
-          </label> 
-            
+        <!-- ALTERADO: o formulário voltou a ficar sempre visível (sem botão e sem "hidden") -->
+        <div class="container-cadastro"> <!-- Container que agrupa o formulário -->
+          <form id="form-lote" class="formulario"> <!-- Formulário de novo lote -->
 
-          <label>Nome do Medicamento
-            <input id="nome-medicamento" type="text" placeholder="Ex.: Clavulin" required /> <!-- Nome do fármaco -->
-          </label>
+            <!-- Seleção do tipo: referência, genérico ou similar -->
+            <label class="campo-destaque" for="tipo-medicamento">Tipo de Medicamento
+              <select id="tipo-medicamento" required>
+                  <option value="">Selecione o tipo</option>
+                  <option value="referencia">Referência</option>
+                  <option value="generico">Genérico</option>
+                  <option value="similar">Similar</option>
+              </select>
+            </label>
 
-          <label>Princípio Ativo
-            <input id="principio-ativo" type="text" placeholder="Ex.: Amoxicilina 500mg + Clavulanato de Potássio 125mg" required /> <!-- Nome do fármaco -->
-          </label>
+            <label>Nome do Medicamento
+              <input id="nome-medicamento" type="text" placeholder="Ex.: Clavulin" required /> <!-- Nome comercial -->
+            </label>
 
+            <label>Princípio Ativo
+              <input id="principio-ativo" type="text" placeholder="Ex.: Amoxicilina 500mg + Clavulanato de Potássio 125mg" required /> <!-- Princípio ativo -->
+            </label>
 
-          <label>Lote
-            <input id="lote" type="text" placeholder="Ex.: L2026F" required /> <!-- Código do lote -->
-          </label>
+            <label>Lote
+              <input id="lote" type="text" placeholder="Ex.: L2026F" required /> <!-- Código do lote -->
+            </label>
 
-          <label>Validade
-            <input id="validade" type="date" required /> <!-- Data de validade -->
-          </label>
+            <label>Validade
+              <input id="validade" type="date" required /> <!-- Data de validade -->
+            </label>
 
-          <label>Preço Unitário (R$)
-            <input id="preco-unitario" type="number" min="0" step="0.01" required /> <!-- Preço unitário -->
-          </label>
-          
-          <label>Quantidade
-            <input id="quantidade" type="number" min="1" required /> <!-- Saldo inicial -->
-          </label>
+            <label>Preço Unitário (R$)
+              <input id="preco-unitario" type="number" min="0" step="0.01" required /> <!-- Preço unitário -->
+            </label>
 
-          <button type="submit">Cadastrar lote</button> <!-- Envia o formulário -->
+            <label>Quantidade
+              <input id="quantidade" type="number" min="1" required /> <!-- Saldo inicial -->
+            </label>
 
-        </form>
+            <button type="submit">Cadastrar</button> <!-- Envia o formulário -->
+
+          </form>
         </div>
 
-        <h2>Catálogo de Fármacos</h2> <!-- Título da página -->
-        <div class="tabela-rolagem"> <!-- Rolagem horizontal no celular -->
-          <table> <!-- Tabela de estoque -->
-            <thead>
-              <tr><th>Medicamento</th><th>Lote</th><th>Validade</th><th>Preço Unitário</th><th>Saldo</th><th>Situação</th><th>Excluir</th></tr> <!-- Colunas -->
-            </thead>
-            <tbody id="tabela-estoque"></tbody> <!-- Preenchido pelo TypeScript -->
-          </table>
+        
+        <!-- NOVO: contêiner que coloca frasco e prateleira LADO A LADO -->
+        <div class="vitrine">
+
+          <div class="palco"> <!-- Espaço onde o frasco aparece -->
+            <div id="frasco" class="frasco"> <!-- Frasco inteiro (recebe animações e estados) -->
+              <div class="frasco-tampa"></div> <!-- Tampa branca canelada -->
+              <div class="frasco-pescoco"></div> <!-- Gargalo de vidro -->
+              <div class="frasco-corpo"> <!-- Corpo do frasco -->
+                <div class="frasco-vidro"></div> <!-- Vidro âmbar com brilho -->
+                <div class="rotulo"> <!-- Etiqueta -->
+                  <div id="rotulo-tipo" class="rotulo-topo">FARMAHOSP</div> <!-- Faixa azul: mostra o tipo escolhido -->
+                  <span id="rotulo-nome" class="rotulo-nome">Nome do medicamento</span> <!-- Nome digitado -->
+                  <div class="rotulo-linha"><small>LOTE</small><span id="rotulo-lote">—</span></div> <!-- Lote digitado -->
+                  <div class="rotulo-linha"><small>VALIDADE</small><span id="rotulo-validade">--/--/----</span></div> <!-- Validade digitada -->
+                </div>
+                <div class="quantidade"><span id="contador">0</span> <small>frascos</small></div> <!-- Contagem animada -->
+                <div class="estado"></div> <!-- Selo de situação (X, alerta ou joinha) -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ALTERADO: a prateleira agora tem 2 andares e um id para a animação saber onde "pousar" -->
+          <div id="prateleira" class="prateleira">
+
+            <div class="andar"> <!-- Andar de CIMA -->
+              <div id="frascos-andar-superior" class="frascos-prateleira"></div> <!-- Frascos preenchidos pelo TypeScript -->
+              <div class="tabua"> <!-- Tábua de madeira -->
+                <div class="tabua-topo"></div> <!-- Superfície de cima -->
+                <div class="tabua-frente"></div> <!-- Borda da frente -->
+              </div>
+            </div>
+
+            <div class="andar"> <!-- Andar de BAIXO -->
+              <div id="frascos-andar-inferior" class="frascos-prateleira"></div> <!-- Frascos preenchidos pelo TypeScript -->
+              <div class="tabua"> <!-- Tábua de madeira -->
+                <div class="tabua-topo"></div>
+                <div class="tabua-frente"></div>
+              </div>
+            </div>
+
+          </div>
         </div>
       </section>
     </div>
 
-    <aside class="coluna-direita cartao"> <!-- Coluna da direita: frasco e prateleira -->
-      <h2>Pré-visualização</h2> <!-- Título da coluna -->
-      <div class="palco"> <!-- Espaço onde o frasco aparece -->
-        <div id="frasco" class="frasco"> <!-- Frasco inteiro (recebe animações e estados) -->
-          <div class="frasco-tampa"></div> <!-- Tampa branca canelada -->
-          <div class="frasco-pescoco"></div> <!-- Gargalo de vidro -->
-          <div class="frasco-corpo"> <!-- Corpo do frasco -->
-            <div class="frasco-vidro"></div> <!-- Vidro âmbar com brilho -->
-            <div class="rotulo"> <!-- Etiqueta -->
-              <div id="rotulo-tipo" class="rotulo-topo">FARMAHOSP</div> <!-- Faixa azul da etiqueta: mostra o tipo escolhido -->
-              <span id="rotulo-nome" class="rotulo-nome">Nome do medicamento</span> <!-- Nome digitado -->
-              <div class="rotulo-linha"><small>LOTE</small><span id="rotulo-lote">—</span></div> <!-- Lote digitado -->
-              <div class="rotulo-linha"><small>VALIDADE</small><span id="rotulo-validade">--/--/----</span></div> <!-- Validade digitada -->
-            </div>
-            <div class="quantidade"><span id="contador">0</span> <small>frascos</small></div> <!-- Contagem animada -->
-            <div class="estado"></div> <!-- Selo de situação (X, alerta ou joinha) -->
-          </div>
-        </div>
-      </div>
-      <div class="prateleira"> <!-- Prateleira com os frascos cadastrados -->
-        <div id="frascos-prateleira" class="frascos-prateleira"></div> <!-- Frascos preenchidos pelo TypeScript -->
-        <div class="tabua"> <!-- Tábua de madeira -->
-          <div class="tabua-topo"></div> <!-- Superfície de cima -->
-          <div class="tabua-frente"></div> <!-- Borda da frente -->
-        </div>
-      </div>
-    </aside>
+    <!-- ===== COLUNA DA DIREITA: catálogo (NOVO LOCAL) ===== -->
+    <section class="coluna-direita cartao"> <!-- Cartão do catálogo -->
+  <h2>Catálogo de Fármacos</h2> <!-- Título do catálogo -->
+
+  <!-- NOVO: barra de pesquisa logo abaixo do título (a lógica está no catalogo.ts) -->
+  <div class="campo-busca">
+    <svg class="icone-lupa" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+    <input
+      id="busca"
+      class="barra-pesquisa"
+      type="search"
+      placeholder="Pesquisar por medicamento, princípio ativo ou lote"
+      aria-label="Pesquisar medicamentos"
+    />
+  </div>
+
+  <div class="tabela-rolagem"> <!-- Rolagem horizontal no celular -->
+    <table> <!-- Tabela de estoque -->
+      <thead>
+        <tr><th>Medicamento</th><th>Lote</th><th>Validade</th><th>Preço Unitário</th><th>Saldo</th><th>Situação</th><th>Excluir</th></tr> <!-- Colunas -->
+      </thead>
+      <tbody id="tabela-estoque"></tbody> <!-- Preenchido pelo TypeScript -->
+    </table>
+  </div>
+</section>
   </main>
 
   <div id="modal" class="modal"> <!-- Pop-up de confirmação de exclusão (escondido até abrir) -->
@@ -161,6 +202,7 @@
       </nav>
     </div>
   </footer>
+  
   <script type="module" src="./dist/pages/catalogo.js"></script> <!-- Lógica desta página -->
   <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->
 

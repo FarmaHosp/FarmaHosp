@@ -1,5 +1,4 @@
 "use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
 function elemento(id, tipo) {
     const encontrado = document.getElementById(id);
     if (!(encontrado instanceof tipo)) {
