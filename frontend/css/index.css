@@ -1,9 +1,9 @@
 :root {
   --farma: rgb(177, 0, 0);
   --hosp: rgb(0, 140, 255);
-  --primaria: #0b7a75;
-  --primaria-escura: #085e5a;
-  --primaria-clara: #e3f4f1;
+  --primaria: #7a0b0b;
+  --primaria-escura: #5e0808;
+  --primaria-clara: #f4e3e3;
   --menta: #8ee6d9;
   --ambar: #f5a524;
   --tinta: #0f2e33;
@@ -68,6 +68,7 @@ p {
   align-items: center;
   justify-content: center;
   padding: clamp(2rem, 5vw, 4rem);
+  background: var(--branco);
 }
 
 .login__conteudo {
@@ -153,7 +154,7 @@ p {
 .campo__rotulo {
   font-family: var(--fonte-titulo);
   font-size: 0.92rem;
-  font-weight: 700;
+  font-weight: 700;  
 }
 
 .campo__entrada {

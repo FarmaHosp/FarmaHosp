@@ -9,7 +9,11 @@
   --erro-fundo: #f8d7da;
   --alerta: var(--amarelo, #8a6d00);
   --alerta-fundo: #fff3cd;
+  --ok: #0f5132;
   --ok-fundo: #d1e7dd;
+  --suave: #e9eef7;
+  --suave-hover: #d8e2f2;
+  --texto-suave: #5d6f6b;
 }
 
 *,
@@ -60,7 +64,7 @@ body {
 /* ===== LAYOUT PRINCIPAL ===== */
 .container-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 1.5rem;
   padding: 1.5rem;
   max-width: 1200px;
@@ -77,7 +81,7 @@ h2 {
 /* ===== VITRINE ===== */
 .vitrine {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   background: var(--painel);
   border: 1px solid #ddd;
@@ -86,24 +90,68 @@ h2 {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
 }
 
-.vitrine > h2,
-.vitrine > p {
+/* Conteúdo da vitrine (título, texto, busca, aviso e grade de cartões) */
+.disp-vitrine {
   grid-column: 1 / -1;
-  margin: 0;
+  min-width: 0;
 }
 
-.vitrine > p {
-  margin-bottom: 0.5rem;
-  color: #5d6f6b;
+.disp-vitrine > h2 {
+  margin: 0 0 0.4rem;
+}
+
+.disp-vitrine > p {
+  margin: 0 0 0.5rem;
+  color: var(--texto-suave);
   font-size: 0.92rem;
 }
 
-.card {
+/* Busca da vitrine */
+.disp-busca {
+  margin: 0.75rem 0;
+}
+
+.disp-busca input {
+  width: 100%;
+}
+
+/* Mensagens da vitrine ("Carregando...", "Nenhum medicamento...") */
+.disp-vitrine > .disp-aviso {
+  min-height: 1.3rem;
+  margin: 0 0 0.5rem;
+  font-weight: bold;
+}
+
+/* Grade de cartões: mostra ~2 fileiras e rola o restante */
+.disp-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 1rem;
+  max-height: 560px;
+  overflow-y: auto;
+  padding: 2px 6px 2px 2px;
+}
+
+/* ===== CARTÕES DE MEDICAMENTO ===== */
+.card,
+.disp-card {
   background: var(--painel);
   border: 1px solid #ddd;
   border-radius: 8px;
   padding: 1rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.disp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.disp-card:hover {
+  border-color: var(--destaque);
+  box-shadow: 0 2px 8px rgba(11, 94, 215, 0.2);
 }
 
 .card header {
@@ -113,14 +161,29 @@ h2 {
   gap: 0.5rem;
 }
 
-.card h3 {
-  margin: 0 0 0.6rem;
+.card h3,
+.disp-card__nome {
+  margin: 0 0 0.35rem;
   font-size: 1rem;
+  line-height: 1.25;
+}
+
+.disp-card__detalhe {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--texto-suave);
+}
+
+.disp-card__preco {
+  margin: 0.35rem 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: bold;
+  color: var(--tinta);
 }
 
 .card-bloqueado {
-  background: #e9eef7;
-  color: #5d6f6b;
+  background: var(--suave);
+  color: var(--texto-suave);
 }
 
 dl {
@@ -135,7 +198,7 @@ dl div {
 }
 
 dt {
-  color: #5d6f6b;
+  color: var(--texto-suave);
 }
 
 dd {
@@ -143,7 +206,9 @@ dd {
   font-weight: 600;
 }
 
-.selo {
+/* ===== SELOS DE SITUAÇÃO ===== */
+.selo,
+.disp-selo {
   font-size: 0.75rem;
   font-weight: bold;
   padding: 2px 8px;
@@ -151,14 +216,26 @@ dd {
   white-space: nowrap;
 }
 
-.selo-erro {
+.disp-selo {
+  align-self: flex-start;
+  margin: 0.1rem 0 0.2rem;
+}
+
+.selo-erro,
+.disp-selo--vencido {
   background: var(--erro-fundo);
   color: var(--erro);
 }
 
-.selo-alerta {
+.selo-alerta,
+.disp-selo--alerta {
   background: var(--alerta-fundo);
   color: var(--alerta);
+}
+
+.disp-selo--ok {
+  background: var(--ok-fundo);
+  color: var(--ok);
 }
 
 .acoes {
@@ -187,6 +264,9 @@ dd {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  /* Com muitos medicamentos, a prescrição rola por dentro e o total/botões continuam acessíveis */
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
 }
 
 .carrinho > h2 {
@@ -207,7 +287,7 @@ dd {
 }
 
 .campo-destaque {
-  background: #e9eef7;
+  background: var(--suave);
   padding: 0.65rem;
   border-radius: 6px;
 }
@@ -225,7 +305,7 @@ dd {
 }
 
 .vazio {
-  color: #5d6f6b;
+  color: var(--texto-suave);
   font-size: 0.9rem;
 }
 
@@ -238,7 +318,7 @@ dd {
 
 .item div > span {
   display: block;
-  color: #5d6f6b;
+  color: var(--texto-suave);
   font-size: 0.82rem;
 }
 
@@ -259,6 +339,92 @@ dd {
 .btn-remover:hover {
   background: none;
   color: #a71d2a;
+}
+
+/* Título "Medicamentos Selecionados:" */
+.carrinho .disp-subtitulo {
+  margin: 0.25rem 0 -0.25rem;
+  font-size: 14px;
+  color: var(--tinta);
+}
+
+/* Mensagem de lista vazia */
+.lista-carrinho li.vazio {
+  padding: 0.9rem 0.5rem;
+  border-bottom: none;
+  text-align: center;
+}
+
+/* ----- Linha de medicamento da prescrição ----- */
+.lista-carrinho li.disp-item {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.disp-item__topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.disp-item__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.disp-item__nome {
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.disp-item__lote {
+  color: var(--texto-suave);
+  font-size: 0.82rem;
+}
+
+.disp-item__remover {
+  padding: 6px 10px;
+  background: var(--erro-fundo);
+  color: var(--erro);
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+button.disp-item__remover:hover:not(:disabled) {
+  background: #f1c0c5;
+  color: #a71d2a;
+}
+
+.disp-item__base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+/* Rótulo "Qtd." em linha (o .carrinho label padrão é em coluna) */
+.carrinho .disp-item__qtd {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.carrinho .disp-item__qtd input {
+  width: 4.5rem;
+}
+
+.disp-item__unitario {
+  color: var(--texto-suave);
+  font-size: 0.88rem;
+}
+
+.disp-item__subtotal {
+  margin-left: auto;
+  font-size: 0.95rem;
 }
 
 .total {
@@ -322,19 +488,27 @@ button:hover:not(:disabled) {
   background: var(--destaque-escuro);
 }
 
-button.secundario {
-  background: #e9eef7;
+button.secundario,
+button.disp-btn--sec {
+  background: var(--suave);
   color: #333;
 }
 
-button.secundario:hover:not(:disabled) {
-  background: #d8e2f2;
+button.secundario:hover:not(:disabled),
+button.disp-btn--sec:hover:not(:disabled) {
+  background: var(--suave-hover);
 }
 
 button:disabled {
   background: #999;
   color: #fff;
   cursor: not-allowed;
+}
+
+/* Botão "Adicionar" dos cartões: fica sempre no rodapé do cartão */
+.disp-btn--cheio {
+  width: 100%;
+  margin-top: auto;
 }
 
 :focus-visible {
@@ -351,6 +525,138 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* ===== TELA DE CHECK-IN (confirmação antes de finalizar) ===== */
+.disp-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(20, 50, 58, 0.55);
+}
+
+.disp-modal.aberto {
+  display: flex;
+}
+
+.disp-modal__caixa {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--painel);
+  border: 1px solid #ddd;
+  border-top: 4px solid var(--destaque);
+  border-radius: 8px;
+  padding: 1.25rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+}
+
+.disp-modal__caixa h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.2rem;
+  color: var(--tinta);
+}
+
+.disp-modal__sub {
+  margin: 0 0 1rem;
+  color: var(--texto-suave);
+  font-size: 0.92rem;
+}
+
+/* Setor e leito lado a lado, em destaque */
+.disp-resumo {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.disp-resumo div {
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 0.65rem;
+  background: var(--suave);
+  border-radius: 6px;
+}
+
+.disp-resumo dt {
+  font-size: 0.78rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.disp-resumo dd {
+  margin-top: 2px;
+  font-size: 1.15rem;
+  color: var(--tinta);
+}
+
+/* Tabela dos itens */
+.disp-tabela-rolagem {
+  overflow-x: auto;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+}
+
+.disp-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.disp-tabela th,
+.disp-tabela td {
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linha);
+}
+
+.disp-tabela th {
+  background: var(--suave);
+  color: var(--tinta);
+  font-size: 0.82rem;
+}
+
+.disp-tabela tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.disp-tabela .disp-num,
+.disp-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.disp-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 1rem 0 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #ddd;
+  font-size: 1.15rem;
+  font-weight: bold;
+}
+
+.disp-erro {
+  min-height: 1.4rem;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--erro);
+  font-size: 0.9rem;
+  font-weight: bold;
+}
+
+.disp-modal__acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 /* ===== RESPONSIVO ===== */
 @media (max-width: 800px) {
   .container-layout {
@@ -361,6 +667,26 @@ button:disabled {
   .carrinho {
     position: static;
     order: -1;
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .disp-grade {
+    max-height: 480px;
   }
 }
 
+@media (max-width: 480px) {
+  .disp-resumo,
+  .disp-modal__acoes {
+    flex-direction: column;
+  }
+
+  .disp-modal__acoes {
+    flex-direction: column-reverse;
+  }
+
+  .disp-modal__acoes button {
+    width: 100%;
+  }
+}

@@ -1,21 +1,54 @@
-"use strict";
 // ============================================================
 // catalogo.ts - Página "Catálogo de Fármacos" (FarmaHosp)
 // Responsável por: consumir a API (ou dados mockados em memória),
-// listar os medicamentos, espelhar os campos no frasco,
-// animar o cadastro e excluir com motivo.
+// listar os medicamentos, pesquisar na tabela, espelhar os campos
+// no frasco, animar o cadastro e excluir com motivo.
 // ============================================================
-Object.defineProperty(exports, "__esModule", { value: true });
 // Alterna entre dados mockados em memória (true) e a API real (false)
-const USAR_MOCK = true;
+const USAR_MOCK = false;
 // Endereço da API de medicamentos (ajuste a porta/rota conforme o seu back-end)
-const API_URL = "http://localhost:3000/api/medicamentos";
-// Quantidade máxima de frascos exibidos na prateleira
+const API_URL = "https://farmahosp-bh74.onrender.com/medicamentos";
+// Quantidade máxima de frascos exibidos na prateleira (2 andares x 4 frascos)
 const MAX_PRATELEIRA = 8;
+// NOVO: quantos frascos cabem em cada andar da prateleira
+const POR_ANDAR = 4;
 // Quantos dias antes do vencimento o frasco recebe o selo de alerta
 const DIAS_ALERTA = 30;
 // Texto exibido para cada tipo de medicamento (a chave é o value do <select>)
 const NOMES_TIPO = { referencia: "Referência", generico: "Genérico", similar: "Similar" };
+// Remove do nome a forma farmacêutica (cápsula, comprimido, ampola...), o volume
+// da embalagem (ex.: "2mL" depois de "Ampola") e a via "IV".
+// "Dipirona Sódica 500mg/mL Ampola 2mL" -> "Dipirona Sódica 500mg/mL"
+function limparNome(nome) {
+    return nome
+        .replace(/\s+(?:frasco-ampola|frasco|ampola|bolsa|seringa|c[aá]psula|comprimido)(?:\s+\d+(?:,\d+)?\s?ml)?(?=\s|$)/gi, "")
+        .replace(/\s+IV(?=\s|$)/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+}
+// API -> modelo usado na tela
+function deAPI(m) {
+    return {
+        id: m.id,
+        tipo: "", // a tabela ainda não tem esta coluna
+        nome: limparNome(m.nome),
+        principio_ativo: "", // idem (a tabela já tolera vazio)
+        lote: m.lote,
+        validade: m.validade,
+        preco_unitario: Number(m.preco),
+        quantidade: m.estoque,
+    };
+}
+// Modelo da tela -> corpo do POST
+function paraAPI(m) {
+    return {
+        nome: m.nome,
+        lote: m.lote,
+        validade: m.validade,
+        preco: m.preco_unitario,
+        estoque: m.quantidade,
+    };
+}
 // Array inicial de medicamentos para testes locais no front-end
 const medicamentosMock = [
     {
@@ -83,7 +116,7 @@ function obter(id) {
     // Devolve o elemento com o tipo correto
     return elemento;
 }
-// ---------- Referências aos elementos da tela (ids do seu index/catalogo.html) ----------
+// ---------- Referências aos elementos da tela (ids do catalogo.html) ----------
 // Aviso de sucesso ou erro
 const mensagem = obter("mensagem");
 // Formulário e campos
@@ -95,6 +128,8 @@ const campoLote = obter("lote");
 const campoValidade = obter("validade");
 const campoPreco = obter("preco-unitario");
 const campoQuantidade = obter("quantidade");
+// NOVO: barra de pesquisa acima da tabela
+const campoBusca = obter("busca");
 // Corpo da tabela
 const tabela = obter("tabela-estoque");
 // Frasco grande e seus textos
@@ -104,8 +139,12 @@ const rotuloLote = obter("rotulo-lote");
 const rotuloValidade = obter("rotulo-validade");
 const rotuloTipo = obter("rotulo-tipo");
 const contador = obter("contador");
-// Prateleira onde ficam os frascos pequenos
-const prateleira = obter("frascos-prateleira");
+// ALTERADO: a prateleira agora tem 2 andares.
+// "prateleira" é o conjunto todo (usado para calcular o destino da animação)
+const prateleira = obter("prateleira");
+// "andarSuperior" e "andarInferior" são onde os frascos pequenos são colocados
+const andarSuperior = obter("frascos-andar-superior");
+const andarInferior = obter("frascos-andar-inferior");
 // Pop-up de exclusão
 const modal = obter("modal");
 const modalTexto = obter("modal-texto");
@@ -115,6 +154,8 @@ const modalCancelar = obter("modal-cancelar");
 const modalConfirmar = obter("modal-confirmar");
 // Medicamento que está aguardando confirmação de exclusão (null = nenhum)
 let medicamentoParaExcluir = null;
+// NOVO: lista completa vinda da API. A tabela mostra apenas a parte que passa no filtro da busca
+let listaAtual = [];
 // ---------- Funções de apoio ----------
 // Converte "2027-05-31" em "31/05/2027"
 function formatarData(dataISO) {
@@ -148,7 +189,6 @@ function calcularSituacao(dataISO) {
     // Dentro da validade
     return { classe: "ok", texto: "Válido" };
 }
-// Mostra uma mensagem de sucesso ou erro na tela
 // Guarda o temporizador que esconde a mensagem (para poder cancelá-lo)
 let temporizadorMensagem = 0;
 // Mostra uma mensagem de sucesso (some em 1,5 s) ou de erro (some em 4 s)
@@ -234,7 +274,7 @@ campoQuantidade.addEventListener("input", () => {
     // Converte para número (inválido vira 0)
     animarContagem(Math.max(0, parseInt(campoQuantidade.value, 10) || 0));
 });
-// ---------- 3) Prateleira ----------
+// ---------- 3) Prateleira (2 andares) ----------
 // Cria um frasco pequeno (mesma estrutura que o CSS espera)
 function criarMini(m, entrando) {
     // Frasco com a classe da situação (.ok, .alerta ou .vencido)
@@ -255,27 +295,35 @@ function criarMini(m, entrando) {
     // Devolve o frasco pronto
     return mini;
 }
-// Desenha os últimos frascos cadastrados; o último pode receber a animação de entrada
+// ALTERADO: desenha os últimos frascos cadastrados distribuídos em 2 andares.
+// O andar de baixo enche primeiro; quando tiver POR_ANDAR frascos, o resto sobe para o andar de cima.
 function desenharPrateleira(lista, animarUltimo) {
-    // Limpa a prateleira
-    prateleira.innerHTML = "";
-    // Pega só os mais recentes
+    // Limpa os dois andares
+    andarSuperior.innerHTML = "";
+    andarInferior.innerHTML = "";
+    // Pega só os mais recentes (no máximo MAX_PRATELEIRA)
     const recentes = lista.slice(-MAX_PRATELEIRA);
-    // Cria um frasco para cada medicamento
+    // Cria um frasco para cada medicamento e escolhe o andar pelo índice
     recentes.forEach((m, i) => {
         // Só o último da lista anima, e apenas se foi pedido
-        prateleira.appendChild(criarMini(m, animarUltimo && i === recentes.length - 1));
+        const mini = criarMini(m, animarUltimo && i === recentes.length - 1);
+        // Índices 0 a 3 vão para o andar de baixo; os demais, para o de cima
+        (i < POR_ANDAR ? andarInferior : andarSuperior).appendChild(mini);
     });
 }
-// Faz o frasco grande cair até a prateleira; a Promise termina junto com a animação
+// ALTERADO: faz o frasco grande ir até a prateleira (que agora fica AO LADO dele);
+// a Promise termina junto com a animação
 function guardarFrasco() {
     // Posições do frasco grande e da prateleira na tela
     const origem = frasco.getBoundingClientRect();
     const alvo = prateleira.getBoundingClientRect();
-    // Distância vertical entre a base do frasco e a base da prateleira (onde os frascos pequenos se apoiam)
+    // Distância vertical entre a base do frasco e a base da prateleira
     const queda = alvo.bottom - origem.bottom;
-    // Entrega a distância ao CSS pela variável --queda
+    // NOVO: distância horizontal entre o centro do frasco e o centro da prateleira
+    const deslocX = alvo.left + alvo.width / 2 - (origem.left + origem.width / 2);
+    // Entrega as distâncias ao CSS pelas variáveis --queda e --desloc-x
     frasco.style.setProperty("--queda", `${queda}px`);
+    frasco.style.setProperty("--desloc-x", `${deslocX}px`);
     // Devolve uma Promise resolvida no fim da animação
     return new Promise((resolve) => {
         // Garante que o encerramento aconteça uma única vez
@@ -314,8 +362,9 @@ async function buscarMedicamentos() {
     // Interrompe se o servidor respondeu com erro
     if (!resposta.ok)
         throw new Error(`Falha ao listar (status ${resposta.status}).`);
-    // Converte o JSON em lista
-    return (await resposta.json());
+    // Converte o JSON da API para o modelo da tela
+    const dados = (await resposta.json());
+    return dados.map(deAPI);
 }
 // Cadastra um novo medicamento (POST)
 async function enviarMedicamento(dados) {
@@ -331,7 +380,7 @@ async function enviarMedicamento(dados) {
     const resposta = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dados),
+        body: JSON.stringify(paraAPI(dados)),
     });
     // Interrompe se houve erro
     if (!resposta.ok)
@@ -355,7 +404,7 @@ async function excluirMedicamento(id, motivo) {
     if (!resposta.ok)
         throw new Error(`Falha ao excluir (status ${resposta.status}).`);
 }
-// ---------- 5) Tabela ----------
+// ---------- 5) Tabela e pesquisa ----------
 // Cria uma célula de texto simples
 function criarCelula(texto) {
     // Cria o <td>
@@ -365,24 +414,81 @@ function criarCelula(texto) {
     // Devolve a célula
     return td;
 }
+// NOVO: remove acentos e maiúsculas, para a busca tratar "Amoxicilina" e "amoxicilina" como iguais
+function normalizar(texto) {
+    // NFD separa a letra do acento; o replace apaga só os acentos
+    return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+// NOVO: aplica o texto da barra de pesquisa sobre a lista completa e redesenha a tabela
+function aplicarFiltro() {
+    // Texto digitado, já normalizado
+    const termo = normalizar(campoBusca.value.trim());
+    // Sem texto: mostra tudo. Com texto: mantém só quem tem o termo no nome, princípio ativo ou lote
+    const filtrada = termo
+        ? listaAtual.filter((m) => normalizar(`${m.nome} ${m.principio_ativo} ${m.lote}`).includes(termo))
+        : listaAtual;
+    // Redesenha a tabela; o segundo argumento diz se há uma busca ativa (muda a mensagem de lista vazia)
+    desenharTabela(filtrada, termo !== "");
+}
+// NOVO: a cada letra digitada, atualiza a tabela
+campoBusca.addEventListener("input", aplicarFiltro);
+// Quantas linhas aparecem de uma vez no catálogo; as demais ficam na barra de rolagem
+const LINHAS_VISIVEIS = 10;
+// Limita a altura da tabela a LINHAS_VISIVEIS linhas e liga a barra de rolagem vertical
+function ajustarAlturaTabela() {
+    // Contêiner que já tem a classe "tabela-rolagem" no HTML
+    const rolagem = tabela.closest(".tabela-rolagem");
+    if (!rolagem)
+        return;
+    const cabecalho = rolagem.querySelector("thead");
+    const linhas = Array.from(tabela.querySelectorAll("tr"));
+    // Até 10 linhas: sem limite de altura (e sem barra de rolagem)
+    if (linhas.length <= LINHAS_VISIVEIS) {
+        rolagem.style.maxHeight = "";
+        rolagem.style.overflowY = "";
+        return;
+    }
+    // Soma a altura real do cabeçalho e das 10 primeiras linhas
+    const alturaCabecalho = cabecalho ? cabecalho.getBoundingClientRect().height : 0;
+    const alturaLinhas = linhas
+        .slice(0, LINHAS_VISIVEIS)
+        .reduce((soma, linha) => soma + linha.getBoundingClientRect().height, 0);
+    rolagem.style.maxHeight = `${Math.ceil(alturaCabecalho + alturaLinhas)}px`;
+    rolagem.style.overflowY = "auto";
+}
+// Mantém o cabeçalho da tabela fixo no topo enquanto a lista rola
+function fixarCabecalho() {
+    document.querySelectorAll(".tabela-rolagem thead th").forEach((th) => {
+        const fundo = getComputedStyle(th).backgroundColor;
+        const transparente = fundo === "rgba(0, 0, 0, 0)" || fundo === "transparent";
+        th.style.position = "sticky";
+        th.style.top = "0";
+        th.style.zIndex = "1";
+        th.style.backgroundColor = transparente ? "#eef3fa" : fundo;
+    });
+}
+// Se a janela mudar de tamanho, as linhas podem quebrar de outro jeito: recalcula a altura
+window.addEventListener("resize", ajustarAlturaTabela);
 // Desenha a tabela (Medicamento, Lote, Validade, Preço Unitário, Saldo, Situação, Excluir)
-function desenharTabela(lista) {
+// ALTERADO: recebe "buscando" para escolher a mensagem quando não há linhas
+function desenharTabela(lista, buscando = false) {
     // Limpa as linhas antigas
     tabela.innerHTML = "";
     // Sem dados: mostra uma linha informativa
     if (lista.length === 0) {
         const vazia = document.createElement("tr");
-        const celula = criarCelula("Nenhum medicamento cadastrado.");
+        // Se há busca ativa, a mensagem fala da busca; senão, do cadastro
+        const celula = criarCelula(buscando ? "Nenhum medicamento encontrado." : "Nenhum medicamento cadastrado.");
         celula.colSpan = 7;
         vazia.appendChild(celula);
         tabela.appendChild(vazia);
+        ajustarAlturaTabela();
         return;
     }
     // Cria uma linha por medicamento
     lista.forEach((m) => {
         // Linha
         const linha = document.createElement("tr");
-        // Colunas de texto
         // Coluna Medicamento: o nome e, logo abaixo, o princípio ativo em letra menor
         const tdNome = document.createElement("td");
         tdNome.textContent = m.nome;
@@ -394,7 +500,7 @@ function desenharTabela(lista) {
             tdNome.appendChild(principio);
         }
         linha.appendChild(tdNome);
-        // Colunas Lote e Validade, seguidas do Preço Unitário (à direita da validade)
+        // Colunas Lote e Validade, seguidas do Preço Unitário (à direita da validade) e do Saldo
         linha.appendChild(criarCelula(m.lote));
         linha.appendChild(criarCelula(formatarData(m.validade)));
         linha.appendChild(criarCelula(formatarPreco(m.preco_unitario)));
@@ -421,15 +527,18 @@ function desenharTabela(lista) {
         // Insere a linha na tabela
         tabela.appendChild(linha);
     });
+    // Limita a 10 linhas visíveis (o resto rola)
+    ajustarAlturaTabela();
 }
 // Carrega a lista da API e atualiza tabela e prateleira
 async function carregarCatalogo(animarUltimo = false) {
     try {
         // Busca os dados e garante a ordem do mais antigo para o mais novo
         const lista = (await buscarMedicamentos()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
-        // Atualiza a tabela
-        desenharTabela(lista);
-        // Atualiza a prateleira
+        // ALTERADO: guarda a lista completa e desenha a tabela respeitando o que já está digitado na busca
+        listaAtual = lista;
+        aplicarFiltro();
+        // Atualiza a prateleira (ela sempre mostra os mais recentes, independente da busca)
         desenharPrateleira(lista, animarUltimo);
     }
     catch (erro) {
@@ -527,7 +636,7 @@ formulario.addEventListener("submit", async (evento) => {
         await enviarMedicamento(novo);
         // Para o balanço
         frasco.classList.remove("girando");
-        // Anima o frasco caindo na prateleira
+        // Anima o frasco indo para a prateleira
         await guardarFrasco();
         // Limpa o formulário e o frasco
         limparTudo();
@@ -551,5 +660,8 @@ formulario.addEventListener("submit", async (evento) => {
     }
 });
 // ---------- Início ----------
+// Cabeçalho da tabela fixo durante a rolagem
+fixarCabecalho();
 // Ao abrir a página, carrega a lista de medicamentos da API (ou do mock)
 carregarCatalogo();
+export {};

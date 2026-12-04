@@ -1,5 +1,4 @@
 "use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
 function iniciarMenuMobile() {
     const botaoMenu = document.querySelector('#botao-menu');
     const menu = document.querySelector('#menu-principal');
