@@ -1,59 +1,626 @@
-<!DOCTYPE html> <!-- Documento HTML5 -->
-<html lang="pt-BR"> <!-- Idioma da página -->
-<head> <!-- Cabeçalho técnico -->
-  <meta charset="UTF-8" /> <!-- Aceita acentos -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Adapta ao celular -->
-  <title>Histórico de Dispensação</title> <!-- Título da aba -->
-  <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
-  <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
-  <link rel="stylesheet" href="./css/historico.css" /> <!-- Estilos desta página -->
-  <link rel="stylesheet" href="./css/funcionalidades.css">
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FarmaHosp - Histórico</title>
+    <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
+    <link rel="stylesheet" href="./css/global.css">
+    <link rel="stylesheet" href="./css/funcionalidades.css">
+    <link rel="stylesheet" href="./css/historico.css">
 </head>
-<body> <!-- Conteúdo visível -->
-<header class="cabecalho">
-    <div class="cabecalho__container">
-      <!-- Marca / Logo -->
-      <a class="marca" href="./inicio.html">
-        <!-- Ajuste o caminho se a imagem estiver em outra pasta (ex.: ../img/index/logo2.jpg ou outro nome/extensão) -->
-        <img src="./img/index/favicon-arredondado.png" alt="Logo FarmaHosp" class="marca__logo" width="36" height="36">
-        <span class="marca__nome">Farma<strong>Hosp</strong></span>
-      </a>
 
-      <!-- Navegação -->
-      <nav class="menu" aria-label="Navegação principal">
-        <ul class="menu__lista">
-          <li><a class="menu__link" href="./inicio.html">Início</a></li>
-          <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
-          <li><a class="menu__link" href="./dispensacao.html">Dispensação</a></li>
-          <li><a class="menu__link" href="./historico.html" aria-current="page">Histórico</a></li>
-        </ul>
+<body>
 
-        <a href="./index.html" class="btn-sair">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-            <polyline points="16 17 21 12 16 7"></polyline>
-            <line x1="21" y1="12" x2="9" y2="12"></line>
-          </svg>
-          Sair
-        </a>
-      </nav>
-    </div>
-  </header>
-  <main class="conteudo">
-    
-  </main>
-  <footer class="rodape-site">
-    <div class="rodape-site__interno">
-      <p class="rodape-site__marca">
-        <img src="./img/index/favicon-arredondado.png" alt="" width="22" height="22">
-        <span>© 2026 FarmaHosp. Acesso restrito a profissionais autorizados.</span>
-      </p>
-      <nav class="rodape-site__links" aria-label="Links legais">
-        <a href="#">Termos</a>
-        <a href="#">Privacidade</a>
-      </nav>
-    </div>
-  </footer>
-  <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->
+    <header class="cabecalho">
+
+        <div class="cabecalho__container">
+
+            <!-- Logo -->
+            <a class="marca" href="./inicio.html">
+
+                <img
+                    src="./img/index/favicon-arredondado.png"
+                    alt="Logo FarmaHosp"
+                    class="marca__logo"
+                    width="36"
+                    height="36"
+                >
+
+                <span class="marca__nome">
+                    Farma<strong>Hosp</strong>
+                </span>
+
+            </a>
+
+
+            <!-- Navegação -->
+            <nav class="menu" aria-label="Navegação principal">
+
+                <ul class="menu__lista">
+
+                    <li>
+                        <a class="menu__link" href="./inicio.html">
+                            Início
+                        </a>
+                    </li>
+
+                    <li>
+                        <a class="menu__link" href="./catalogo.html">
+                            Catálogo
+                        </a>
+                    </li>
+
+                    <li>
+                        <a class="menu__link" href="./dispensacao.html">
+                            Dispensação
+                        </a>
+                    </li>
+
+                    <li>
+                        <a
+                            class="menu__link menu__link--ativo"
+                            href="./historico.html"
+                            aria-current="page"
+                        >
+                            Histórico
+                        </a>
+                    </li>
+
+                </ul>
+
+
+                <!-- Sair -->
+                <a href="./index.html" class="btn-sair">
+
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+
+                    Sair
+
+                </a>
+
+            </nav>
+
+        </div>
+
+    </header>
+
+    <main class="conteudo-principal historico">
+
+        <header class="topo">
+
+            <div>
+
+                <span class="identificacao">
+                    AUDITORIA / MOVIMENTAÇÕES
+                </span>
+
+                <h1>Histórico de saídas</h1>
+
+            </div>
+
+        </header>
+        <section class="indicadores" aria-label="Resumo das dispensações">
+
+            <article class="card-indicador1">
+
+                <span>Dispensações no mês</span>
+
+                <strong id="total-dispensacoes">0</strong>
+
+            </article>
+
+
+            <article class="card-indicador2">
+
+                <span>Valor movimentado</span>
+
+                <strong id="valor-movimentado">R$ 0,00</strong>
+
+            </article>
+
+
+            <article class="card-indicador3">
+
+                <span>Média por dispensação</span>
+
+                <strong id="media-dispensacao">R$ 0,00</strong>
+
+            </article>
+
+
+            <article class="card-indicador4">
+
+                <span>Setor com maior saída</span>
+
+                <strong id="setor-maior-saida">---</strong>
+
+            </article>
+
+        </section>
+
+        <section class="secao-consulta">
+
+            <div class="barra-pesquisa">
+
+
+                <!-- Campo de pesquisa -->
+                <div class="campo-pesquisa">
+
+                    <span class="icone-pesquisa">⌕</span>
+
+                    <input
+                        type="search"
+                        id="busca"
+                        placeholder="Pesquisar código ou medicamento..."
+                        autocomplete="off"
+                    >
+
+                    <button
+                        type="button"
+                        id="btn-limpar-busca"
+                        aria-label="Limpar pesquisa"
+                        title="Limpar pesquisa"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+
+                <!-- Botão de filtros -->
+                <button
+                    type="button"
+                    id="btn-abrir-filtros"
+                    class="btn-abrir-filtros"
+                >
+
+                    <span>☷</span>
+
+                    Filtros
+
+                    <span id="contador-filtros">0</span>
+
+                </button>
+
+
+                <!-- Exportação -->
+                <button id="btn-exportar" type="button">
+                    Exportar relatório
+                </button>
+
+            </div>
+
+            <dialog id="modal-filtros">
+
+
+                <!-- Cabeçalho do modal -->
+                <div class="modal-filtros-cabecalho">
+
+                    <div>
+
+                        <h2>Filtros avançados</h2>
+
+                        <p>
+                            Refine sua consulta de movimentações.
+                        </p>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        id="btn-fechar-filtros"
+                        class="btn-fechar-filtros"
+                        aria-label="Fechar filtros"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+
+                <!-- Formulário -->
+                <form id="form-filtros">
+
+
+                    <!-- PERÍODO -->
+                    <section class="grupo-filtros">
+
+                        <h3>Período</h3>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="data-especifica">
+                                Data específica
+                            </label>
+
+                            <input
+                                type="date"
+                                id="data-especifica"
+                            >
+
+                        </div>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="data-inicial">
+                                Data inicial
+                            </label>
+
+                            <input
+                                type="date"
+                                id="data-inicial"
+                            >
+
+                        </div>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="data-final">
+                                Data final
+                            </label>
+
+                            <input
+                                type="date"
+                                id="data-final"
+                            >
+
+                        </div>
+
+                    </section>
+
+
+                    <!-- MOVIMENTAÇÃO -->
+                    <section class="grupo-filtros">
+
+                        <h3>Movimentação</h3>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="filtro-acao">
+                                Ação realizada
+                            </label>
+
+                            <select id="filtro-acao">
+
+                                <option value="">
+                                    Todas as ações
+                                </option>
+
+                                <option value="pedido">
+                                    Pedido
+                                </option>
+
+                                <option value="dispensacao">
+                                    Dispensação
+                                </option>
+
+                                <option value="cancelamento">
+                                    Cancelamento
+                                </option>
+
+                                <option value="alteracao">
+                                    Alteração
+                                </option>
+
+                                <option value="devolucao">
+                                    Devolução
+                                </option>
+
+                            </select>
+
+                        </div>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="filtro-setor">
+                                Setor hospitalar
+                            </label>
+
+                            <select id="filtro-setor">
+
+                                <option value="">
+                                    Todos os setores
+                                </option>
+
+                                <option value="UTI Adulto">
+                                    UTI Adulto
+                                </option>
+
+                                <option value="Clínica Médica">
+                                    Clínica Médica
+                                </option>
+
+                                <option value="Pediatria">
+                                    Pediatria
+                                </option>
+
+                            </select>
+
+                        </div>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="filtro-responsavel">
+                                Responsável pela movimentação
+                            </label>
+
+                            <select id="filtro-responsavel">
+
+                                <option value="">
+                                    Todos os responsáveis
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                    </section>
+
+
+                    <!-- ORDENAÇÃO -->
+                    <section class="grupo-filtros">
+
+                        <h3>Ordenação</h3>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="ordenar-por">
+                                Organizar registros por
+                            </label>
+
+                            <select id="ordenar-por">
+
+                                <option value="data-recente">
+                                    Data: mais recente primeiro
+                                </option>
+
+                                <option value="data-antiga">
+                                    Data: mais antiga primeiro
+                                </option>
+
+                                <option value="valor-maior">
+                                    Valor: maior para menor
+                                </option>
+
+                                <option value="valor-menor">
+                                    Valor: menor para maior
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                    </section>
+
+
+                    <!-- FAIXA DE VALORES -->
+                    <section class="grupo-filtros">
+
+                        <h3>Faixa de valores</h3>
+
+                        <p>
+                            Defina um intervalo personalizado para os valores.
+                        </p>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="valor-minimo">
+                                Valor mínimo (R$)
+                            </label>
+
+                            <input
+                                type="number"
+                                id="valor-minimo"
+                                min="0"
+                                step="0.01"
+                                placeholder="Ex.: 100,00"
+                            >
+
+                        </div>
+
+
+                        <div class="campo-filtro">
+
+                            <label for="valor-maximo">
+                                Valor máximo (R$)
+                            </label>
+
+                            <input
+                                type="number"
+                                id="valor-maximo"
+                                min="0"
+                                step="0.01"
+                                placeholder="Ex.: 500,00"
+                            >
+
+                        </div>
+
+                    </section>
+
+
+                    <!-- AÇÕES -->
+                    <div class="acoes-filtro">
+
+                        <button
+                            type="button"
+                            id="btn-limpar-filtros"
+                            class="btn-limpar-filtros"
+                        >
+                            Limpar filtros
+                        </button>
+
+
+                        <button
+                            type="submit"
+                            id="btn-aplicar-filtros"
+                        >
+                            Aplicar filtros
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </dialog>
+
+        </section>
+
+        <section class="secao-registros">
+
+
+            <!-- Cabeçalho da tabela -->
+            <div class="cabecalho-registros">
+
+                <div>
+
+                    <h2>Registros de dispensação</h2>
+
+                    <p id="quantidade-registros">
+                        Nenhum registro encontrado
+                    </p>
+
+                </div>
+
+
+                <span class="status-integridade">
+                    Dados íntegros
+                </span>
+
+            </div>
+
+
+            <!-- Tabela -->
+            <div class="tabela-container">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Registro</th>
+
+                            <th>Setor / leito</th>
+
+                            <th>Itens</th>
+
+                            <th>Valor total</th>
+
+                            <th>Data e hora</th>
+
+                            <th>Responsável</th>
+
+                            <th>Ações</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody id="tabela-dispensacoes">
+
+                        <!-- Registros inseridos pelo TypeScript -->
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <dialog id="modal-dispensacao">
+
+
+            <div class="modal-cabecalho">
+
+                <h2>Detalhes da dispensação</h2>
+
+
+                <button
+                    type="button"
+                    id="btn-fechar-modal"
+                    aria-label="Fechar janela"
+                >
+                    X
+                </button>
+
+            </div>
+
+
+            <div id="detalhes-dispensacao">
+
+                <!-- Informações inseridas pelo TypeScript -->
+
+            </div>
+
+        </dialog>
+
+    </main>
+
+    <footer class="rodape-site">
+
+        <div class="rodape-site__interno">
+
+            <p class="rodape-site__marca">
+
+                <img
+                    src="./img/index/favicon-arredondado.png"
+                    alt=""
+                    width="22"
+                    height="22"
+                >
+
+                <span>
+                    © 2026 FarmaHosp. Acesso restrito a profissionais autorizados.
+                </span>
+
+            </p>
+
+
+            <nav class="rodape-site__links" aria-label="Links legais">
+
+                <a href="#">
+                    Termos
+                </a>
+
+                <a href="#">
+                    Privacidade
+                </a>
+
+            </nav>
+
+        </div>
+
+    </footer>
+
+    <script type="module" src="./dist/pages/funcionalidades.js"></script>
+
+    <script type="module" src="./dist/pages/historico.js"></script>
+
 </body>
 </html>
