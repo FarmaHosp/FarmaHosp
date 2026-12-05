@@ -67,8 +67,8 @@ END $$;
 DO $$
 BEGIN
     CREATE TYPE setor_enfermaria AS ENUM (
-        'UTI ADULTO',
-        'CLINICA MEDICA',
+        'UTI_ADULTO',
+        'CLINICA_MEDICA',
         'ENFERMARIA'
     );
 EXCEPTION
@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS prescricoes (
     id SERIAL PRIMARY KEY,
     id_externo INT NOT NULL UNIQUE,
     leito_id INT NOT NULL,
+    paciente VARCHAR(150) NOT NULL,
+    setor setor_enfermaria NOT NULL,
     data_emissao TIMESTAMP NOT NULL,
     data_recebimento TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     status status_prescricao NOT NULL DEFAULT 'PENDENTE'

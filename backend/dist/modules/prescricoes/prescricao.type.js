@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.StatusPrescricao = void 0;
+exports.SetorEnfermaria = exports.StatusPrescricao = void 0;
 var StatusPrescricao;
 (function (StatusPrescricao) {
     StatusPrescricao["PENDENTE"] = "PENDENTE";
@@ -8,3 +8,9 @@ var StatusPrescricao;
     StatusPrescricao["DISPENSADA"] = "DISPENSADA";
     StatusPrescricao["RECUSADA"] = "RECUSADA";
 })(StatusPrescricao || (exports.StatusPrescricao = StatusPrescricao = {}));
+var SetorEnfermaria;
+(function (SetorEnfermaria) {
+    SetorEnfermaria["UTI_ADULTO"] = "UTI_ADULTO";
+    SetorEnfermaria["CLINICA_MEDICA"] = "CLINICA_MEDICA";
+    SetorEnfermaria["EMFERMARIA"] = "EMFERMARIA";
+})(SetorEnfermaria || (exports.SetorEnfermaria = SetorEnfermaria = {}));

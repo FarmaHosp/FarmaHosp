@@ -30,4 +30,4 @@ app.listen(PORT, () => {
 async function scriptStarterdDatabase() {
     await (0, initDatabase_1.inicializarBanco)();
 }
-//scriptStarterdDatabase();
+scriptStarterdDatabase();
