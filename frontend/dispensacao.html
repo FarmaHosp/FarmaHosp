@@ -40,7 +40,7 @@
       <header class="comandas-cab">
         <div>
           <h2 id="titulo-comandas">Prescrições Recebidas</h2>
-          <p>Prescrições em ordem de chegada: a que espera há mais tempo aparece primeiro. Clique em uma prescriçãopara dispensar.</p>
+          <p>Prescrições em ordem de chegada: a que espera há mais tempo aparece primeiro. Clique em uma prescrição para dispensar.</p>
         </div>
         <span class="comandas-selo" id="comandas-contador">0 pendentes</span>
       </header>
@@ -58,7 +58,8 @@
     <section id="vitrine" class="vitrine">
       <div class="disp-vitrine">
         <h2>Medicamentos Disponíveis</h2>
-        <p>Somente lotes dentro da validade e com saldo em estoque. Os medicamentos da prescrição já foram selecionados; se precisar, adicione outros.</p>
+        <!-- ALTERADO: a lista agora é só para consulta (os medicamentos da prescrição são selecionados automaticamente) -->
+        <p>Somente lotes dentro da validade e com saldo em estoque. Esta lista é apenas para consulta: os medicamentos da prescrição já são selecionados automaticamente.</p>
 
         <!-- Busca dentro da vitrine -->
         <div class="disp-busca">
@@ -79,12 +80,9 @@
       <p id="prescricao-origem" class="disp-origem"></p>
 
       <!-- Setor, leito e paciente vêm da prescrição recebida e NÃO podem ser alterados -->
-      <label class="campo-destaque" for="setor">Setor
-        <select id="setor" disabled>
-          <option value="">Selecione o setor</option>
-          <option value="enfermaria">Enfermaria</option>
-          <option value="uti">UTI</option>
-        </select>
+      <!-- ALTERADO: o Setor agora tem o mesmo design de Leito e Paciente (campo somente leitura) -->
+      <label for="setor">Setor
+        <input type="text" id="setor" readonly autocomplete="off">
       </label>
 
       <label for="leito">Leito
@@ -98,7 +96,7 @@
       <!-- Aviso quando algum medicamento prescrito não tem lote válido em estoque -->
       <p id="aviso-prescricao" class="disp-alerta" role="alert"></p>
 
-      <!-- Medicamentos da prescrição + extras (o TypeScript desenha aqui) -->
+      <!-- Medicamentos da prescrição (o TypeScript desenha aqui; a quantidade não pode ser alterada) -->
       <h3 class="disp-subtitulo">Medicamentos Selecionados:</h3>
       <ul id="lista-carrinho" class="lista-carrinho disp-lista"></ul>
 
@@ -106,9 +104,9 @@
 
       <p id="mensagem" class="mensagem" role="status" aria-live="polite"></p>
 
+      <!-- ALTERADO: sem o botão "Restaurar" (não há mais itens extras nem quantidades para restaurar) -->
       <div class="botoes">
         <button type="button" id="btn-finalizar" class="primario">Finalizar dispensação</button>
-        <button type="button" id="btn-limpar" class="secundario">Restaurar</button>
       </div>
     </aside>
   </main>

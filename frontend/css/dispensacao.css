@@ -164,17 +164,11 @@ h2 {
   box-shadow: 0 2px 8px rgba(6, 29, 56, 0.05);
 }
 
+/* O cartão é só informativo (sem botão), então não tem efeito de "subir" ao passar o mouse */
 .disp-card {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  transition: box-shadow 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
-}
-
-.disp-card:hover {
-  border-color: var(--einstein-azul-brilho);
-  box-shadow: 0 8px 20px rgba(23, 116, 222, 0.14);
-  transform: translateY(-2px);
 }
 
 .card header {
@@ -201,7 +195,7 @@ h2 {
 }
 
 .disp-card__preco {
-  margin: 0.35rem 0 0.5rem;
+  margin: 0.35rem 0 0;
   font-family: var(--fonte-titulo);
   font-size: 1.05rem;
   font-weight: 800;
@@ -309,16 +303,9 @@ dd {
   font-weight: 700;
 }
 
-.carrinho select,
+/* Setor, Leito e Paciente são todos campos de texto */
 .carrinho input {
   width: 100%;
-}
-
-.campo-destaque {
-  background: var(--einstein-gelo);
-  border: 1px solid rgba(23, 116, 222, 0.2);
-  padding: 0.7rem;
-  border-radius: 10px;
 }
 
 .lista-carrinho {
@@ -390,7 +377,7 @@ dd {
 
 .disp-item__topo {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   align-items: start;
 }
@@ -413,19 +400,6 @@ dd {
   font-size: 0.82rem;
 }
 
-.disp-item__remover {
-  padding: 6px 10px;
-  background: var(--erro-fundo);
-  color: var(--erro);
-  font-size: 0.82rem;
-  line-height: 1;
-}
-
-button.disp-item__remover:hover:not(:disabled) {
-  background: #FAD4CE;
-  color: #9E0E00;
-}
-
 .disp-item__base {
   display: flex;
   flex-wrap: wrap;
@@ -434,15 +408,18 @@ button.disp-item__remover:hover:not(:disabled) {
   gap: 0.5rem 0.75rem;
 }
 
+/* A quantidade é só um texto fixo ("Qtd. 1"), sem campo para digitar */
 .carrinho .disp-item__qtd {
-  flex-direction: row;
-  align-items: center;
+  display: inline-flex;
+  align-items: baseline;
   gap: 6px;
+  font-family: var(--fonte-titulo);
+  font-size: 13.5px;
   font-weight: 600;
 }
 
-.carrinho .disp-item__qtd input {
-  width: 4.5rem;
+.carrinho .disp-item__qtd strong {
+  font-weight: 800;
 }
 
 .disp-item__unitario {
@@ -536,11 +513,6 @@ button:disabled {
   background: #A6B4C2;
   color: #FFFFFF;
   cursor: not-allowed;
-}
-
-.disp-btn--cheio {
-  width: 100%;
-  margin-top: auto;
 }
 
 :focus-visible {
@@ -774,8 +746,10 @@ button:disabled {
 }
 
 /* ----- Cartão de prescrição recebida ----- */
+/* ALTERADO: "position: relative" para o ícone de alerta poder ficar no canto superior direito do card */
 button.prescricao-card,
 button.comanda {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
@@ -814,6 +788,40 @@ button.comanda:hover:not(:disabled) {
 .comanda--destaque {
   outline: 3px solid #D98200;
   outline-offset: 2px;
+}
+
+/* NOVO: card com medicamento em falta (ou só com lote vencido): fica amarelo */
+button.comanda.comanda--alerta {
+  background: var(--alerta-fundo);
+  border-color: #EBCB7A;
+  border-left-color: #F5A524;
+}
+
+button.comanda.comanda--alerta:hover:not(:disabled) {
+  background: #FFEBBD;
+}
+
+/* NOVO: ícone de alerta (⚠) no canto superior direito do card amarelo */
+.comanda__alerta {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #FFFFFF;
+  border-radius: 50%;
+  background: #F5A524;
+  color: var(--einstein-marinho);
+  box-shadow: 0 3px 8px rgba(6, 29, 56, 0.28);
+}
+
+.comanda__alerta svg {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 .prescricao-card__cab,
@@ -907,8 +915,8 @@ button.comanda:hover:not(:disabled) {
   font-size: 0.82rem;
 }
 
-.carrinho input[readonly],
-.carrinho select:disabled {
+/* Setor, Leito e Paciente: mesmo visual de campo travado (somente leitura) */
+.carrinho input[readonly] {
   background: var(--jj-areia);
   color: var(--tinta);
   border-color: var(--linha);
