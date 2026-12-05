@@ -28,6 +28,11 @@ app.listen(PORT, () => {
 });
 //Função que inicializa as tabelas no banco de dados
 async function scriptStarterdDatabase() {
-    await (0, initDatabase_1.inicializarBanco)();
+    try {
+        await (0, initDatabase_1.inicializarBanco)();
+    }
+    catch (e) {
+        console.log("Error:", e);
+    }
 }
 scriptStarterdDatabase();

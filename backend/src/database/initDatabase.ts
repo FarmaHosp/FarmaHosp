@@ -7,6 +7,7 @@ export async function inicializarBanco() {
   const insetTable = readFileSync("./src/database/migrations/002_seed_database.sql", "utf-8");
 
   await pool.query(createTable);
+  await pool.query(insetTable);
 
   console.log("Inicialização bem suscedida");
 }
