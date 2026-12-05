@@ -64,23 +64,9 @@ EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
 
-DO $$
-BEGIN
-    CREATE TYPE setor_enfermaria AS ENUM (
-        'UTI_ADULTO',
-        'CLINICA_MEDICA',
-        'ENFERMARIA'
-    );
-EXCEPTION
-    WHEN duplicate_object THEN NULL;
-END $$;
-
 CREATE TABLE IF NOT EXISTS prescricoes (
-    
     id SERIAL PRIMARY KEY,
     id_externo INT NOT NULL UNIQUE,
-    paciente VARCHAR(150) NOT NULL,
-    setor setor_enfermaria NOT NULL,
     leito_id INT NOT NULL,
     data_emissao TIMESTAMP NOT NULL,
     data_recebimento TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
