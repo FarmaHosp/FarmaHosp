@@ -9,11 +9,6 @@
   --einstein-marinho: #061D38;
   --einstein-superficie: #F6F7F9;
 
-  --farma: var(--jj-vermelho);
-  --hosp: var(--einstein-azul);
-  --primaria: var(--einstein-azul);
-  --primaria-escura: var(--einstein-marinho);
-  --primaria-clara: var(--einstein-gelo);
   --menta: var(--jj-verde);
   --ambar: #D98200;
   --tinta: var(--einstein-marinho);
@@ -350,21 +345,6 @@ p {
   animation: girar 0.7s linear infinite;
 }
 
-.cadastro {
-  margin-top: 1.6rem;
-  color: var(--texto-suave);
-  font-size: 0.95rem;
-}
-
-.cadastro a {
-  color: var(--einstein-azul);
-  font-weight: 700;
-  text-underline-offset: 3px;
-}
-
-.cadastro a:hover {
-  color: var(--einstein-marinho);
-}
 
 .rodape {
   display: flex;
@@ -400,7 +380,6 @@ p {
   margin: 1rem 1rem 1rem 0;
   padding: clamp(1.5rem, 4vw, 3rem);
   border-radius: var(--raio-painel);
-  background: linear-gradient(155deg, var(--einstein-marinho) 0%, var(--einstein-azul) 68%, var(--einstein-azul-brilho) 100%);
   color: var(--branco);
   overflow: hidden;
   box-shadow: 0 20px 44px rgba(6, 29, 56, 0.22);
@@ -410,9 +389,18 @@ p {
 .painel::after {
   position: absolute;
   inset: 0;
+  z-index: 0;
   content: '';
-  background: linear-gradient(180deg, rgba(6, 29, 56, 0.16) 0%, rgba(6, 29, 56, 0.82) 100%);
+  /* escurece levemente embaixo e nas bordas para o texto branco ter alto contraste */
+  background: linear-gradient(
+    180deg,
+    rgba(6, 29, 56, 0.12) 0%,
+    rgba(6, 29, 56, 0.25) 55%,
+    rgba(6, 29, 56, 0.72) 100%
+  );
+  pointer-events: none;
 }
+
 
 .painel__imagem {
   position: absolute;
@@ -420,7 +408,7 @@ p {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.55;
+  opacity: 1;
   animation: flutuar 9s ease-in-out infinite;
 }
 
