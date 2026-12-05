@@ -35,4 +35,4 @@ async function scriptStarterdDatabase() {
         console.log("Error:", e);
     }
 }
-scriptStarterdDatabase();
+//scriptStarterdDatabase();

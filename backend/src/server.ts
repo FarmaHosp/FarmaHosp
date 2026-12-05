@@ -41,4 +41,4 @@ async function scriptStarterdDatabase() {
   }
 }
 
-scriptStarterdDatabase();
+//scriptStarterdDatabase();
