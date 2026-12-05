@@ -15,8 +15,6 @@ export class PrescricaoRepository {
                 p.id,
                 p.id_externo,
                 p.leito_id,
-                P.paciente,
-                p.setor,
                 p.data_emissao,
                 p.data_recebimento,
                 p.status,
@@ -50,6 +48,7 @@ export class PrescricaoRepository {
         return resultado.rows;
     }
 
+    
     static async buscarPrescricaoPorId(id: number) {
 
         if (!Number.isInteger(id) || id <= 0) {
@@ -62,8 +61,6 @@ export class PrescricaoRepository {
                     p.id,
                     p.id_externo,
                     p.leito_id,
-                    P.paciente,
-                    p.setor,
                     p.data_emissao,
                     p.data_recebimento,
                     p.status,
@@ -140,11 +137,12 @@ export class PrescricaoRepository {
             await client.query("BEGIN");
 
             // 3. Insere a prescrição
-            const resultadoPrescricao = await client.query(`INSERT INTO prescricoes (id_externo, leito_id, paciente, setor, data_emissao)
-                VALUES ($1, $2, $3, $4, $5)
+
+            const resultadoPrescricao = await client.query(`INSERT INTO prescricoes (id_externo, leito_id, data_emissao)
+                VALUES ($1, $2, $3)
                 ON CONFLICT (id_externo) DO NOTHING
                 RETURNING id`,
-                [prescricao.id_externo, prescricao.leito_id,prescricao.paciente, prescricao.setor, prescricao.data_emissao]
+                [prescricao.id_externo, prescricao.leito_id, prescricao.data_emissao]
             );
 
             // 4. Verifica se a prescrição já existe
@@ -192,4 +190,4 @@ export class PrescricaoRepository {
             client?.release();
         }
     }
-}
+}
