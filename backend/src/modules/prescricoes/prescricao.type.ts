@@ -39,5 +39,7 @@ export interface ItemPrescricao {
     id: number;
     prescricao_id: number;
     medicamento_id: number;
+    nome_medicamento: string;
     quantidade: number;
 }
+
