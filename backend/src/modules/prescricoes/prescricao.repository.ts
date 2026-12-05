@@ -190,4 +190,4 @@ export class PrescricaoRepository {
             client?.release();
         }
     }
-}
+}

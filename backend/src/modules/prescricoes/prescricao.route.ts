@@ -73,4 +73,4 @@ prescricaoRouter.get("/:id", async (req: Request, res: Response) => {
     }
 });
 
-export default prescricaoRouter;
+export default prescricaoRouter;

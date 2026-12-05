@@ -54,4 +54,4 @@ dispensacaoRouter.get("/funcionario/:matricula", async (req, res) => {
   } catch (erro) {
     return res.status(500).json({ erro: "Erro ao buscar histórico do funcionário." });
   }
-});
+});

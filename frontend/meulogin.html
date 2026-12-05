@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meu Login — FarmaHosp</title>
+  <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
+  <link rel="stylesheet" href="./css/global.css" />
+  <link rel="stylesheet" href="./css/funcionalidades.css" />
+  <link rel="stylesheet" href="./css/meulogin.css" />
+</head>
+<body>
+  <header class="cabecalho">
+    <div class="cabecalho__container">
+      <!-- Marca / Logo -->
+      <a class="marca" href="./inicio.html">
+        <img src="./img/index/favicon-arredondado.png" alt="Logo FarmaHosp" class="marca__logo" width="36" height="36">
+        <span class="marca__nome">Farma<strong>Hosp</strong></span>
+      </a>
+
+      <!-- O relógio (data e hora) é criado aqui, no meio, pelo relogio.js -->
+
+      <!-- Navegação -->
+      <nav class="menu" aria-label="Navegação principal">
+        <ul class="menu__lista">
+          <li><a class="menu__link" href="./inicio.html">Início</a></li>
+          <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
+          <li><a class="menu__link" href="./dispensacao.html">Dispensação</a></li>
+          <li><a class="menu__link" href="./historico.html">Histórico</a></li>
+          <li><a class="menu__link menu__link--ativo" href="./meulogin.html" aria-current="page">Meu Login</a></li>
+        </ul>
+
+      </nav>
+    </div>
+  </header>
+
+  <main class="meulogin-conteudo" id="conteudo-principal">
+    <section class="meulogin-cabecalho" aria-labelledby="titulo-meulogin">
+      <div>
+        <span class="meulogin-selo">Perfil &amp; Credenciais</span>
+        <h1 id="titulo-meulogin" class="meulogin-titulo">Meu Login</h1>
+        <p class="meulogin-subtitulo">Consulte seus dados institucionais, altere sua senha quando necessário ou encerre sua sessão.</p>
+      </div>
+
+      <button type="button" class="btn-sair-destaque" id="btn-sair-conta" data-acao-sair>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        Sair
+      </button>
+    </section>
+
+    <div class="meulogin-grade">
+      <!-- Dados padrão de login -->
+      <article class="meulogin-cartao">
+        <div class="meulogin-cartao__topo">
+          <div class="meulogin-avatar" id="usuario-iniciais" aria-hidden="true">JC</div>
+          <div>
+            <h2 class="meulogin-cartao__titulo">Dados do Usuário</h2>
+            <p class="meulogin-cartao__desc">Informações da conta conectada no sistema.</p>
+          </div>
+          <span class="meulogin-status">Ativo</span>
+        </div>
+
+        <dl class="meulogin-dados">
+          <div class="meulogin-dado">
+            <dt>Nome do Usuário</dt>
+            <dd id="usuario-nome">Carlos Eduardo Mendes</dd>
+          </div>
+
+          <div class="meulogin-dado">
+            <dt>Matrícula</dt>
+            <dd id="usuario-matricula" class="meulogin-mono">FARM002</dd>
+          </div>
+
+          <div class="meulogin-dado">
+            <dt>E-mail</dt>
+            <dd id="usuario-email">carlos.mendes@farmahosp.com.br</dd>
+          </div>
+
+          <div class="meulogin-dado meulogin-dado--senha">
+            <div>
+              <dt>Senha</dt>
+              <dd id="usuario-senha-mascara" class="meulogin-mono">••••••••••••</dd>
+            </div>
+            <div class="meulogin-dado__acoes">
+              <button type="button" class="btn-ghost-acao" id="btn-alternar-senha" aria-pressed="false">
+                Mostrar senha
+              </button>
+              <button
+                type="button"
+                class="btn-mudar-senha"
+                id="btn-abrir-mudar-senha"
+                aria-expanded="false"
+                aria-controls="secao-mudar-senha"
+              >
+                Mudar senha
+              </button>
+            </div>
+          </div>
+        </dl>
+      </article>
+
+      <!-- Formulário de mudar senha: aparece somente ao clicar em "Mudar senha" -->
+      <article class="meulogin-cartao meulogin-cartao--senha" id="secao-mudar-senha" hidden>
+        <div class="meulogin-cartao__topo">
+          <div>
+            <h2 class="meulogin-cartao__titulo">Mudar Senha</h2>
+            <p class="meulogin-cartao__desc">Mínimo de 8 caracteres, com letras e números.</p>
+          </div>
+          <button type="button" class="btn-ghost-acao" id="btn-fechar-mudar-senha">
+            Fechar
+          </button>
+        </div>
+
+        <form id="form-mudar-senha" class="meulogin-form" novalidate>
+          <div id="meulogin-feedback" class="meulogin-feedback" role="status" aria-live="polite"></div>
+
+          <div class="meulogin-campo">
+            <label for="senha-atual">Senha atual</label>
+            <input
+              type="password"
+              id="senha-atual"
+              name="senhaAtual"
+              autocomplete="current-password"
+              placeholder="Digite sua senha atual"
+              required
+            />
+            <span class="meulogin-erro" id="erro-senha-atual"></span>
+          </div>
+
+          <div class="meulogin-campo">
+            <label for="nova-senha">Nova senha</label>
+            <input
+              type="password"
+              id="nova-senha"
+              name="novaSenha"
+              autocomplete="new-password"
+              placeholder="Digite a nova senha"
+              required
+            />
+            <span class="meulogin-erro" id="erro-nova-senha"></span>
+          </div>
+
+          <div class="meulogin-campo">
+            <label for="confirmar-senha">Confirmar nova senha</label>
+            <input
+              type="password"
+              id="confirmar-senha"
+              name="confirmarSenha"
+              autocomplete="new-password"
+              placeholder="Repita a nova senha"
+              required
+            />
+            <span class="meulogin-erro" id="erro-confirmar-senha"></span>
+          </div>
+
+          <div class="meulogin-acoes">
+            <button type="submit" class="btn-primario" id="btn-salvar-senha">
+              Salvar nova senha
+            </button>
+            <button type="button" class="btn-secundario" id="btn-limpar-senha">
+              Limpar
+            </button>
+          </div>
+        </form>
+      </article>
+    </div>
+  </main>
+
+  <footer class="rodape-site">
+    <div class="rodape-site__interno">
+      <p class="rodape-site__marca">
+        <img src="./img/index/favicon-arredondado.png" alt="" width="22" height="22">
+        <span>© 2026 FarmaHosp. Acesso restrito a profissionais autorizados.</span>
+      </p>
+      <nav class="rodape-site__links" aria-label="Links legais">
+        <a href="#">Termos</a>
+        <a href="#">Privacidade</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Relógio do cabeçalho -->
+  <script type="module" src="./dist/pages/relogio.js"></script>
+  <!-- Lógica da página Meu Login -->
+  <script type="module" src="./dist/pages/meulogin.js"></script>
+  <script src="./dist/pages/funcionalidades.js"></script>
+</body>
+</html>

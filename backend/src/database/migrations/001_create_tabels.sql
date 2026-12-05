@@ -35,3 +35,65 @@ ALTER TABLE dispensacoes
 ADD COLUMN IF NOT EXISTS funcionario_id INTEGER REFERENCES funcionarios(id);
 
 ALTER TABLE funcionarios ADD COLUMN IF NOT EXISTS ativo BOOLEAN DEFAULT TRUE;
+
+
+CREATE TABLE IF NOT EXISTS notificacoes(
+    id SERIAL PRIMARY KEY,
+    medicamento_id INTEGER NOT NULL REFERENCES medicamentos(id) ON DELETE CASCADE,
+    mensagem TEXT NOT NULL,
+    lido BOOLEAN NOT NULL DEFAULT FALSE,
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+
+);
+
+
+-- =========================================
+-- PRESCRIÇÕES (incorporado do antigo 003)
+-- Idempotente: pode rodar em banco novo ou já existente
+-- =========================================
+
+DO $$
+BEGIN
+    CREATE TYPE status_prescricao AS ENUM (
+        'PENDENTE',
+        'PARCIALMENTE_DISPENSADA',
+        'DISPENSADA',
+        'RECUSADA'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS prescricoes (
+    id SERIAL PRIMARY KEY,
+    id_externo INT NOT NULL UNIQUE,
+    leito_id INT NOT NULL,
+    data_emissao TIMESTAMP NOT NULL,
+    data_recebimento TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status status_prescricao NOT NULL DEFAULT 'PENDENTE'
+);
+
+CREATE TABLE IF NOT EXISTS itens_prescricao (
+    id SERIAL PRIMARY KEY,
+    prescricao_id INT NOT NULL REFERENCES prescricoes(id),
+    nome_medicamento VARCHAR(150) NOT NULL,
+    quantidade INT NOT NULL CHECK (quantidade > 0)
+);
+
+-- Dispensação passa a ser vinculada a uma prescrição.
+-- prescricao_id fica opcional para não quebrar registros antigos.
+ALTER TABLE dispensacoes
+ADD COLUMN IF NOT EXISTS prescricao_id INTEGER REFERENCES prescricoes(id);
+
+-- O leito agora vem da prescrição (prescricoes.leito_id),
+-- então a coluna antiga deixa de ser obrigatória.
+ALTER TABLE dispensacoes
+ALTER COLUMN leito DROP NOT NULL;
+
+-- Cada item dispensado aponta para o item da prescrição atendido.
+ALTER TABLE dispensacao_itens
+ADD COLUMN IF NOT EXISTS item_prescricao_id INTEGER REFERENCES itens_prescricao(id);
+
+-- Campo de senha ampliado (igual ao antigo 003)
+ALTER TABLE funcionarios
+ALTER COLUMN senha TYPE VARCHAR(255);

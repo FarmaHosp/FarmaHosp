@@ -14,4 +14,4 @@ export interface HistoricoDispensacao {
     medicamento_nome: string;
     quantidade: number;
     preco_unitario: number;
-}
+}

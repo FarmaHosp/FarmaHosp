@@ -193,6 +193,8 @@ export const dispensacaoRepository = {
             const dispensacao = dispResult.rows[0];
 
             // 7. Registra os itens e atualiza o estoque
+            const alertas: string[] = [];
+
             for (const item of itensProcessados) {
                 await client.query(
                     `INSERT INTO dispensacao_itens (
@@ -215,7 +217,8 @@ export const dispensacaoRepository = {
                 const estoqueResult = await client.query(
                     `UPDATE medicamentos
                      SET estoque = estoque - $1
-                     WHERE id = $2 AND estoque >= $1`,
+                     WHERE id = $2 AND estoque >= $1
+                     RETURNING nome, lote, estoque`,
                     [item.quantidade, item.medicamento_id]
                 );
 
@@ -223,6 +226,41 @@ export const dispensacaoRepository = {
                     throw new Error(
                         "O estoque foi alterado durante a dispensação. Tente novamente."
                     );
+                }
+
+                const medAtualizado = estoqueResult.rows[0];
+
+                // 7.1 Alerta de estoque baixo (notificações)
+                if (medAtualizado.estoque <= 20) {
+                    const mensagem =
+                        `ATENÇÃO: ${medAtualizado.nome} (${medAtualizado.lote}) ` +
+                        `está com ${medAtualizado.estoque} unidades em estoque. ` +
+                        `Recomendação: realizar o pedido de reposição`;
+
+                    alertas.push(mensagem);
+
+                    const notifExistente = await client.query(
+                        `SELECT id
+                         FROM notificacoes
+                         WHERE medicamento_id = $1 AND lido = FALSE`,
+                        [item.medicamento_id]
+                    );
+
+                    if (notifExistente.rows.length === 0) {
+                        await client.query(
+                            `INSERT INTO notificacoes (medicamento_id, mensagem, criado_em)
+                             VALUES ($1, $2, timezone('America/Sao_Paulo', now()))`,
+                            [item.medicamento_id, mensagem]
+                        );
+                    } else {
+                        await client.query(
+                            `UPDATE notificacoes
+                             SET mensagem = $1,
+                                 criado_em = timezone('America/Sao_Paulo', now())
+                             WHERE id = $2`,
+                            [mensagem, notifExistente.rows[0].id]
+                        );
+                    }
                 }
             }
 
@@ -245,6 +283,7 @@ export const dispensacaoRepository = {
                 leito_id: prescricao.leito_id,
                 status_prescricao: statusAtualizado,
                 itens: itensProcessados,
+                alertas,
                 mensagem: "Dispensação realizada com sucesso."
             };
 
@@ -308,4 +347,4 @@ export const dispensacaoRepository = {
         const result = await pool.query(query, [matricula]);
         return result.rows;
     }
-};
+};
