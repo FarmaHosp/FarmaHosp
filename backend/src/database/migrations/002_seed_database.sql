@@ -42,33 +42,34 @@ INSERT INTO medicamentos (nome, lote, validade, preco, estoque) VALUES ('Diazepa
 -- 3. MASSA DE DADOS: 5 DISPENSAÇÕES (AUDITORIA)
 -- ==========================================================
 
-INSERT INTO dispensacoes (leito, valor_total, criado_em) VALUES ('UTI-01', 59.00, '2026-11-28 08:15:00');
-INSERT INTO dispensacoes (leito, valor_total, criado_em) VALUES ('UTI-04', 115.50, '2026-11-29 14:30:00');
-INSERT INTO dispensacoes (leito, valor_total, criado_em) VALUES ('ENF-202A', 21.10, '2026-11-30 10:05:00');
-INSERT INTO dispensacoes (leito, valor_total, criado_em) VALUES ('ENF-305B', 159.50, '2026-12-01 16:45:00');
-INSERT INTO dispensacoes (leito, valor_total, criado_em) VALUES ('CC-SALA02', 89.70, '2026-12-02 07:50:00');
+-- O leito de cada dispensação vem da prescrição vinculada (seção 5.3)
+INSERT INTO dispensacoes (valor_total, criado_em) VALUES (59.00,  '2026-11-28 08:15:00');  -- Leito 1
+INSERT INTO dispensacoes (valor_total, criado_em) VALUES (115.00, '2026-11-29 14:30:00');  -- Leito 4
+INSERT INTO dispensacoes (valor_total, criado_em) VALUES (18.80,  '2026-11-30 10:05:00');  -- Leito 202
+INSERT INTO dispensacoes (valor_total, criado_em) VALUES (159.50, '2026-12-01 16:45:00');  -- Leito 305
+INSERT INTO dispensacoes (valor_total, criado_em) VALUES (79.60,  '2026-12-02 07:50:00');  -- Leito 2
 
 -- ==========================================================
 -- 4. MASSA DE DADOS: 10 ITENS DISPENSADOS
 -- ==========================================================
 
--- Dispensação 1 (UTI-01 = R$ 59,00)
+-- Dispensação 1 (Leito 1 = R$ 59,00)
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (1, 1, 6, 2.50);
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (1, 4, 2, 22.00);
 
--- Dispensação 2 (UTI-04 = R$ 115,50)
+-- Dispensação 2 (Leito 4 = R$ 115,00)
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (2, 8, 2, 38.50);
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (2, 13, 4, 9.50);
 
--- Dispensação 3 (ENF-202A = R$ 21,10)
+-- Dispensação 3 (Leito 202 = R$ 18,80)
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (3, 2, 10, 1.20);
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (3, 6, 1, 6.80);
 
--- Dispensação 4 (ENF-305B = R$ 159,50)
+-- Dispensação 4 (Leito 305 = R$ 159,50)
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (4, 24, 2, 64.00);
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (4, 25, 1, 31.50);
 
--- Dispensação 5 (CC-SALA02 = R$ 89,70)
+-- Dispensação 5 (Leito 2 = R$ 79,60)
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (5, 14, 2, 29.90);
 INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario) VALUES (5, 12, 1, 19.80);
 
@@ -86,16 +87,17 @@ BEGIN
     END IF;
 
     -- 5.1 Prescrições já atendidas (uma para cada dispensação de auditoria)
-    INSERT INTO prescricoes (id_externo, leito_id, data_emissao, status) VALUES
-    (1001,   1, '2026-11-28 07:50:00', 'DISPENSADA'),
-    (1002,   4, '2026-11-29 14:00:00', 'DISPENSADA'),
-    (1003, 202, '2026-11-30 09:40:00', 'DISPENSADA'),
-    (1004, 305, '2026-12-01 16:20:00', 'DISPENSADA'),
-    (1005,   2, '2026-12-02 07:20:00', 'DISPENSADA');
+    INSERT INTO prescricoes (id_externo, leito_id, paciente, setor, data_emissao, status) VALUES
+    (1001,   1, 'João Batista Ferreira',     'UTI_ADULTO',     '2026-11-28 07:50:00', 'DISPENSADA'),
+    (1002,   4, 'Maria das Graças Oliveira', 'UTI_ADULTO',     '2026-11-29 14:00:00', 'DISPENSADA'),
+    (1003, 202, 'Antônio Carlos Souza',      'ENFERMARIA',     '2026-11-30 09:40:00', 'DISPENSADA'),
+    (1004, 305, 'Francisca Lima Santos',     'ENFERMARIA',     '2026-12-01 16:20:00', 'DISPENSADA'),
+    (1005,   2, 'Raimundo Nonato Alves',     'CLINICA_MEDICA', '2026-12-02 07:20:00', 'DISPENSADA');
 
-    -- 5.2 Itens prescritos = itens dispensados (nome igual ao do medicamento)
-    INSERT INTO itens_prescricao (prescricao_id, nome_medicamento, quantidade)
-    SELECT p.id, v.nome, v.qtd
+    -- 5.2 Itens prescritos = itens dispensados (nome igual ao do medicamento;
+    --     medicamento_id resolvido pelo nome no catálogo)
+    INSERT INTO itens_prescricao (prescricao_id, medicamento_id, nome_medicamento, quantidade)
+    SELECT p.id, m.id, v.nome, v.qtd
     FROM (VALUES
         (1001, 'Dipirona Sódica 500mg/mL Ampola 2mL', 6),
         (1001, 'Ceftriaxona Sódica 1g IV', 2),
@@ -108,20 +110,22 @@ BEGIN
         (1005, 'Propofol 10mg/mL Frasco 20mL', 2),
         (1005, 'Fentanila 0,05mg/mL Ampola 10mL', 1)
     ) AS v(id_externo, nome, qtd)
-    JOIN prescricoes p ON p.id_externo = v.id_externo;
+    JOIN prescricoes p ON p.id_externo = v.id_externo
+    JOIN medicamentos m ON m.nome = v.nome;
 
-    -- 5.3 Vincula cada dispensação de auditoria à sua prescrição (pelo leito)
+    -- 5.3 Vincula cada dispensação de auditoria à sua prescrição
+    --     (o leito da dispensação passa a ser o leito_id da prescrição)
     UPDATE dispensacoes d
     SET prescricao_id = p.id
     FROM (VALUES
-        ('UTI-01',    1001),
-        ('UTI-04',    1002),
-        ('ENF-202A',  1003),
-        ('ENF-305B',  1004),
-        ('CC-SALA02', 1005)
-    ) AS v(leito, id_externo)
+        (1, 1001),   -- Leito 1
+        (2, 1002),   -- Leito 4
+        (3, 1003),   -- Leito 202
+        (4, 1004),   -- Leito 305
+        (5, 1005)    -- Leito 2
+    ) AS v(dispensacao_id, id_externo)
     JOIN prescricoes p ON p.id_externo = v.id_externo
-    WHERE d.leito = v.leito
+    WHERE d.id = v.dispensacao_id
       AND d.prescricao_id IS NULL;
 
     -- 5.4 Vincula cada item dispensado ao item da prescrição correspondente
@@ -135,20 +139,21 @@ BEGIN
       AND di.item_prescricao_id IS NULL;
 
     -- 5.5 Prescrições PENDENTES para testar a dispensação
-    INSERT INTO prescricoes (id_externo, leito_id, data_emissao, status) VALUES
-    (1006, 7, '2026-12-04 08:00:00', 'PENDENTE'),   -- atendível normalmente
-    (1007, 8, '2026-12-04 08:10:00', 'PENDENTE'),   -- Bloqueio 1: estoque zerado
-    (1008, 9, '2026-12-04 08:20:00', 'PENDENTE');   -- Bloqueio 2: lote vencido
+    INSERT INTO prescricoes (id_externo, leito_id, paciente, setor, data_emissao, status) VALUES
+    (1006, 7, 'Teresinha de Jesus Rocha', 'CLINICA_MEDICA', '2026-12-04 08:00:00', 'PENDENTE'),   -- atendível normalmente
+    (1007, 8, 'Sebastião Pereira Gomes',  'UTI_ADULTO',     '2026-12-04 08:10:00', 'PENDENTE'),   -- Bloqueio 1: estoque zerado
+    (1008, 9, 'Luzia Aparecida Martins',  'ENFERMARIA',     '2026-12-04 08:20:00', 'PENDENTE');   -- Bloqueio 2: lote vencido
 
-    INSERT INTO itens_prescricao (prescricao_id, nome_medicamento, quantidade)
-    SELECT p.id, v.nome, v.qtd
+    INSERT INTO itens_prescricao (prescricao_id, medicamento_id, nome_medicamento, quantidade)
+    SELECT p.id, m.id, v.nome, v.qtd
     FROM (VALUES
         (1006, 'Dipirona Sódica 500mg/mL Ampola 2mL', 10),
         (1006, 'Soro Fisiológico 0,9% Bolsa 500mL', 2),
         (1007, 'Albumina Humana 20% Frasco 50mL', 1),
         (1008, 'Diazepam 5mg/mL Ampola 2mL', 2)
     ) AS v(id_externo, nome, qtd)
-    JOIN prescricoes p ON p.id_externo = v.id_externo;
+    JOIN prescricoes p ON p.id_externo = v.id_externo
+    JOIN medicamentos m ON m.nome = v.nome;
 END $$;
 
 -- ==========================================================
