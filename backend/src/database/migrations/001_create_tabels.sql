@@ -67,8 +67,8 @@ END $$;
 DO $$
 BEGIN
     CREATE TYPE setor_enfermaria AS ENUM (
-        'UTI_ADULTO',
-        'CLINICA_MEDICA',
+        'UTI ADULTO',
+        'CLINICA MEDICA',
         'ENFERMARIA'
     );
 EXCEPTION
