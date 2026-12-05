@@ -76,11 +76,8 @@ EXCEPTION
 END $$;
 
 CREATE TABLE IF NOT EXISTS prescricoes (
-    
     id SERIAL PRIMARY KEY,
     id_externo INT NOT NULL UNIQUE,
-    paciente VARCHAR(150) NOT NULL,
-    setor setor_enfermaria NOT NULL,
     leito_id INT NOT NULL,
     data_emissao TIMESTAMP NOT NULL,
     data_recebimento TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
