@@ -33,13 +33,31 @@ exports.dispensacaoRepository = {
          RETURNING id, funcionario_id, leito, valor_total, TO_CHAR(criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS criado_em`, [dados.funcionario_id, dados.leito, valorTotal]);
             const dispensacao = dispResult.rows[0];
             // 3. Salva os itens retirados e dá baixa no estoque
+            const alertas = [];
             for (const item of itensProcessados) {
                 await client.query(`INSERT INTO dispensacao_itens (dispensacao_id, medicamento_id, quantidade, preco_unitario)
-           VALUES ($1, $2, $3, $4)`, [dispensacao.id, item.medicamento_id, item.quantidade, item.preco_unitario]);
-                await client.query("UPDATE medicamentos SET estoque = estoque - $1 WHERE id = $2", [item.quantidade, item.medicamento_id]);
+     VALUES ($1, $2, $3, $4)`, [dispensacao.id, item.medicamento_id, item.quantidade, item.preco_unitario]);
+                const medAtualizadoResult = await client.query("UPDATE medicamentos SET estoque = estoque - $1 WHERE id = $2 RETURNING nome, lote, estoque", [item.quantidade, item.medicamento_id]);
+                const medAtualizado = medAtualizadoResult.rows[0];
+                if (medAtualizado.estoque <= 20) {
+                    const mensagem = `ATENÇÃO: ${medAtualizado.nome} (${medAtualizado.lote}) está com ${medAtualizado.estoque} unidades em estoque.
+          Recomendação: realizar o pedido de reposição`;
+                    alertas.push(mensagem);
+                    const notifExistente = await client.query("SELECT id FROM notificacoes WHERE medicamento_id = $1 AND lido = FALSE", [item.medicamento_id]);
+                    if (notifExistente.rows.length === 0) {
+                        await client.query(`INSERT INTO notificacoes (medicamento_id, mensagem, criado_em)
+                VALUES ($1, $2, timezone('America/Sao_Paulo', now()))`, [item.medicamento_id, mensagem]);
+                    }
+                    else {
+                        await client.query(`UPDATE notificacoes SET mensagem = $1, criado_em = timezone('America/Sao_Paulo', now())
+                WHERE id = $2`, [mensagem, notifExistente.rows[0].id]);
+                    }
+                }
+                ;
             }
             await client.query("COMMIT");
-            return dispensacao;
+            // spread operator (...) Ele serve para (copiar) todas as propriedades de um objeto (ou elementos de um array) para dentro de outro objeto novo
+            return { ...dispensacao, alertas };
         }
         catch (erro) {
             await client.query("ROLLBACK");
