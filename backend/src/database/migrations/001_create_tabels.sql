@@ -64,6 +64,17 @@ EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
 
+DO $$
+BEGIN
+    CREATE TYPE setor_enfermaria AS ENUM (
+        'UTI ADULTO',
+        'CLINICA MEDICA',
+        'ENFERMARIA'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
+
 CREATE TABLE IF NOT EXISTS prescricoes (
     id SERIAL PRIMARY KEY,
     id_externo INT NOT NULL UNIQUE,
