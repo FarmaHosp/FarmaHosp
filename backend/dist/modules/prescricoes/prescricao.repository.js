@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrescricaoRepository = void 0;
 const db_js_1 = require("../../database/db.js");
 const prescricao_type_js_1 = require("./prescricao.type.js");
+const prescricao_type_js_2 = require("./prescricao.type.js");
 class PrescricaoRepository {
     static async listarPrescricoes(status) {
         if (status !== undefined && !Object.values(prescricao_type_js_1.StatusPrescricao).includes(status)) {
@@ -23,6 +24,7 @@ class PrescricaoRepository {
                     json_agg(
                         json_build_object(
                             'id', ip.id,
+                            'medicamento_id', ip.medicamento_id,
                             'nome_medicamento', ip.nome_medicamento,
                             'quantidade', ip.quantidade
                         )
@@ -100,12 +102,20 @@ class PrescricaoRepository {
         if (!Array.isArray(prescricao.medicamentos) || prescricao.medicamentos.length === 0) {
             throw new Error("A prescrição deve possuir medicamentos.");
         }
+        if (typeof prescricao.paciente !== "string" || prescricao.paciente.trim().length === 0) {
+            throw new Error("Nome do paciente inválido.");
+        }
+        if (!Object.values(prescricao_type_js_2.SetorEnfermaria).includes(prescricao.setor)) {
+            throw new Error("Setor inválido.");
+        }
         for (const medicamento of prescricao.medicamentos) {
+            if (!Number.isInteger(medicamento.id) || medicamento.id <= 0) {
+                throw new Error(`ID inválido para o medicamento ${medicamento.nome}.`);
+            }
             if (typeof medicamento.nome !== "string" || medicamento.nome.trim().length === 0) {
                 throw new Error("Nome de medicamento inválido.");
             }
-            if (!Number.isInteger(medicamento.quantidade) ||
-                medicamento.quantidade <= 0) {
+            if (!Number.isInteger(medicamento.quantidade) || medicamento.quantidade <= 0) {
                 throw new Error(`Quantidade inválida para ${medicamento.nome}.`);
             }
         }
@@ -115,11 +125,10 @@ class PrescricaoRepository {
             client = await db_js_1.pool.connect();
             await client.query("BEGIN");
             // 3. Insere a prescrição
-            const resultadoPrescricao = await client.query(`INSERT INTO prescricoes (id_externo, leito_id, paciente,
-                setor, data_emissao)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (id_externo) DO NOTHING
-                RETURNING id`, [prescricao.id_externo, prescricao.leito_id, prescricao.paciente, prescricao.setor, prescricao.data_emissao]);
+            const resultadoPrescricao = await client.query(`INSERT INTO prescricoes (id_externo, leito_id, paciente, setor, data_emissao)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (id_externo) DO NOTHING
+     RETURNING id`, [prescricao.id_externo, prescricao.leito_id, prescricao.paciente.trim(), prescricao.setor, prescricao.data_emissao]);
             // 4. Verifica se a prescrição já existe
             if (resultadoPrescricao.rowCount === 0) {
                 throw new Error("Esta prescrição já foi recebida anteriormente.");
@@ -127,8 +136,8 @@ class PrescricaoRepository {
             // 5. Insere os medicamentos da prescrição
             const prescricaoId = resultadoPrescricao.rows[0].id;
             for (const medicamento of prescricao.medicamentos) {
-                await client.query(`INSERT INTO itens_prescricao (prescricao_id, nome_medicamento, quantidade)
-                    VALUES ($1, $2, $3)`, [prescricaoId, medicamento.nome.trim(), medicamento.quantidade]);
+                await client.query(`INSERT INTO itens_prescricao (prescricao_id, medicamento_id, nome_medicamento, quantidade)
+     VALUES ($1, $2, $3, $4)`, [prescricaoId, medicamento.id, medicamento.nome.trim(), medicamento.quantidade]);
             }
             // 6. Confirma a transação
             await client.query("COMMIT");

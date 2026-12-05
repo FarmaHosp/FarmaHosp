@@ -2,11 +2,12 @@ import { PoolClient } from "pg";
 import { pool } from "../../database/db.js";
 import { PrescricaoExterna } from "./prescricao.type.js";
 import { StatusPrescricao } from "./prescricao.type.js";
+import { SetorEnfermaria } from "./prescricao.type.js";
 
 export class PrescricaoRepository {
 
     static async listarPrescricoes(status?: string) {
-        if(status !== undefined && !Object.values(StatusPrescricao).includes(status as StatusPrescricao)) {
+        if (status !== undefined && !Object.values(StatusPrescricao).includes(status as StatusPrescricao)) {
             throw new Error("Status de prescrisão invalido");
         }
 
@@ -25,6 +26,7 @@ export class PrescricaoRepository {
                     json_agg(
                         json_build_object(
                             'id', ip.id,
+                            'medicamento_id', ip.medicamento_id,
                             'nome_medicamento', ip.nome_medicamento,
                             'quantidade', ip.quantidade
                         )
@@ -45,12 +47,12 @@ export class PrescricaoRepository {
             ORDER BY p.data_recebimento DESC
         `;
 
-        const resultado = status ? await pool.query(query, [status]): await pool.query(query);
+        const resultado = status ? await pool.query(query, [status]) : await pool.query(query);
 
         return resultado.rows;
     }
 
-    
+
     static async buscarPrescricaoPorId(id: number) {
 
         if (!Number.isInteger(id) || id <= 0) {
@@ -100,13 +102,13 @@ export class PrescricaoRepository {
         return resultado.rows[0];
     }
 
-    static async receberPrescricao( prescricao: PrescricaoExterna) {
+    static async receberPrescricao(prescricao: PrescricaoExterna) {
         // 1. Validações dos dados recebidos
-        if (!Number.isInteger(prescricao.id_externo) || prescricao.id_externo <= 0 ) {
+        if (!Number.isInteger(prescricao.id_externo) || prescricao.id_externo <= 0) {
             throw new Error("ID externo inválido.");
         }
 
-        if ( !Number.isInteger(prescricao.leito_id) || prescricao.leito_id <= 0) {
+        if (!Number.isInteger(prescricao.leito_id) || prescricao.leito_id <= 0) {
             throw new Error("ID do leito inválido.");
         }
 
@@ -118,14 +120,25 @@ export class PrescricaoRepository {
             throw new Error("A prescrição deve possuir medicamentos.");
         }
 
+        if (typeof prescricao.paciente !== "string" || prescricao.paciente.trim().length === 0) {
+            throw new Error("Nome do paciente inválido.");
+        }
+
+        if (!Object.values(SetorEnfermaria).includes(prescricao.setor)) {
+            throw new Error("Setor inválido.");
+        }
+
         for (const medicamento of prescricao.medicamentos) {
+
+            if (!Number.isInteger(medicamento.id) || medicamento.id <= 0) {
+                throw new Error(`ID inválido para o medicamento ${medicamento.nome}.`);
+            }
 
             if (typeof medicamento.nome !== "string" || medicamento.nome.trim().length === 0) {
                 throw new Error("Nome de medicamento inválido.");
             }
 
-            if (!Number.isInteger(medicamento.quantidade) ||
-                medicamento.quantidade <= 0) {
+            if (!Number.isInteger(medicamento.quantidade) || medicamento.quantidade <= 0) {
                 throw new Error(`Quantidade inválida para ${medicamento.nome}.`);
             }
         }
@@ -142,12 +155,12 @@ export class PrescricaoRepository {
 
             // 3. Insere a prescrição
 
-            const resultadoPrescricao = await client.query(`INSERT INTO prescricoes (id_externo, leito_id, paciente,
-                setor, data_emissao)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (id_externo) DO NOTHING
-                RETURNING id`,
-                [prescricao.id_externo, prescricao.leito_id, prescricao.paciente, prescricao.setor, prescricao.data_emissao]
+            const resultadoPrescricao = await client.query(
+                `INSERT INTO prescricoes (id_externo, leito_id, paciente, setor, data_emissao)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (id_externo) DO NOTHING
+     RETURNING id`,
+                [prescricao.id_externo, prescricao.leito_id, prescricao.paciente.trim(), prescricao.setor, prescricao.data_emissao]
             );
 
             // 4. Verifica se a prescrição já existe
@@ -162,9 +175,10 @@ export class PrescricaoRepository {
 
             for (const medicamento of prescricao.medicamentos) {
 
-                await client.query(`INSERT INTO itens_prescricao (prescricao_id, nome_medicamento, quantidade)
-                    VALUES ($1, $2, $3)`,
-                    [prescricaoId, medicamento.nome.trim(), medicamento.quantidade]
+                await client.query(
+                    `INSERT INTO itens_prescricao (prescricao_id, medicamento_id, nome_medicamento, quantidade)
+     VALUES ($1, $2, $3, $4)`,
+                    [prescricaoId, medicamento.id, medicamento.nome.trim(), medicamento.quantidade]
                 );
             }
 
