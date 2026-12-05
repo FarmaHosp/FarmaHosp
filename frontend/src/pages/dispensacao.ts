@@ -2,8 +2,11 @@
 // dispensacao.ts - Página "Dispensação de Fármacos" (FarmaHosp)
 // Fluxo:
 //   1) Ao abrir, mostra as PRESCRIÇÕES recebidas na fila (a mais antiga primeiro).
+//      Se algum medicamento da prescrição estiver em falta (ou só tiver lotes vencidos),
+//      o card fica amarelo com um ícone de alerta no canto superior direito.
 //   2) Ao clicar numa prescrição, abre a tela de dispensação com setor, leito, paciente
-//      e medicamentos EXATAMENTE como vieram da prescrição recebida.
+//      e medicamentos EXATAMENTE como vieram da prescrição recebida (nada pode ser alterado).
+//      A lista "Medicamentos Disponíveis" serve só para consulta do estoque.
 //   3) Check-in -> associa ao usuário logado -> registra a dispensação -> a prescrição sai da fila.
 // ============================================================
 
@@ -96,16 +99,11 @@ const DIAS_ALERTA: number = 30;
 const LEITO_MIN: number = 1;
 const LEITO_MAX: number = 5;
 
-// Setores aceitos: a chave é o value do <select>; o prefixo forma o leito (ex.: UTI-03)
-const SETORES: Record<string, { nome: string; prefixo: string }> = {
-  enfermaria: { nome: "Enfermaria", prefixo: "ENF" },
-  uti: { nome: "UTI", prefixo: "UTI" },
-};
-
-// Converte o setor da prescrição ("UTI" / "Enfermaria") na chave do <select>
-const CHAVE_DO_SETOR: Record<Setor, string> = {
-  UTI: "uti",
-  Enfermaria: "enfermaria",
+// Setores aceitos, indexados direto pelo setor da prescrição ("UTI" / "Enfermaria").
+// O prefixo forma o leito (ex.: UTI-03)
+const SETORES: Record<Setor, { nome: string; prefixo: string }> = {
+  Enfermaria: { nome: "Enfermaria", prefixo: "ENF" },
+  UTI: { nome: "UTI", prefixo: "UTI" },
 };
 
 // Situação possível de um lote (os nomes são as classes do CSS)
@@ -136,12 +134,10 @@ interface Medicamento {
   estoque: number;
 }
 
-// Uma linha da prescrição (um medicamento escolhido)
+// Uma linha da prescrição. Todas vêm da prescrição recebida e a quantidade não pode ser alterada
 interface ItemCarrinho {
-  uid: number; // identificador da linha na tela
   medicamentoId: number;
   quantidade: number;
-  prescrito: boolean; // true = veio da prescrição recebida (não pode ser removido)
 }
 
 // Linha já validada, usada no check-in e no envio
@@ -284,7 +280,8 @@ const grade = obter<HTMLElement>("grade-medicamentos");
 
 const btnVoltarPrescricoes = obter<HTMLButtonElement>("btn-voltar-comandas");
 const origemPrescricao = obter<HTMLElement>("prescricao-origem");
-const campoSetor = obter<HTMLSelectElement>("setor");
+// O Setor é um campo de texto somente leitura (igual a Leito e Paciente)
+const campoSetor = obter<HTMLInputElement>("setor");
 const campoLeito = obter<HTMLInputElement>("leito");
 const campoPaciente = obter<HTMLInputElement>("paciente");
 const avisoPrescricao = obter<HTMLElement>("aviso-prescricao");
@@ -292,7 +289,6 @@ const listaCarrinho = obter<HTMLElement>("lista-carrinho");
 const totalEl = obter<HTMLElement>("total");
 const mensagem = obter<HTMLElement>("mensagem");
 const btnFinalizar = obter<HTMLButtonElement>("btn-finalizar");
-const btnLimpar = obter<HTMLButtonElement>("btn-limpar");
 
 // Tela de check-in
 const modal = obter<HTMLElement>("modal-checkin");
@@ -324,13 +320,16 @@ if (resumoCheckinDl) {
 // Medicamentos que podem ser dispensados (dentro da validade e com saldo)
 let disponiveis: Medicamento[] = [];
 
+// NOVO: vira true quando a lista de medicamentos chegou da API.
+// Enquanto for false, os cards não mostram alerta (senão todos pareceriam "em falta" durante o carregamento)
+let medicamentosCarregados: boolean = false;
+
 // Prescrições recebidas e a que está aberta no momento
 let prescricoes: Prescricao[] = [];
 let prescricaoAtual: Prescricao | null = null;
 
-// Itens da dispensação em montagem
+// Itens da dispensação (sempre os medicamentos da prescrição aberta)
 let carrinho: ItemCarrinho[] = [];
-let proximoUid: number = 1;
 
 // Dados congelados para o check-in aberto no momento
 let resumoAtual: ResumoCheckin | null = null;
@@ -367,6 +366,33 @@ function mostrarMensagem(texto: string, erro: boolean = false): void {
 // ============================================================
 // TELA 1 - PRESCRIÇÕES RECEBIDAS
 // ============================================================
+
+// NOVO: devolve os medicamentos da prescrição que NÃO têm nenhum lote válido (dentro da validade e com saldo).
+// Isso cobre tanto o medicamento em falta quanto o que só tem lotes vencidos.
+// A comparação de nomes é a mesma usada para montar a dispensação.
+function medicamentosSemEstoque(p: Prescricao): string[] {
+  return p.medicamentos.filter((nomePrescrito) => {
+    const chave = normalizar(nomePrescrito);
+    return !disponiveis.some((m) => normalizar(m.nome) === chave);
+  });
+}
+
+// NOVO: cria o ícone de alerta (⚠) do canto superior direito do card
+function criarIconeAlerta(faltantes: string[]): HTMLElement {
+  const texto = `Sem lote válido em estoque: ${faltantes.join("; ")}`;
+  const icone = document.createElement("span");
+  icone.className = "comanda__alerta";
+  icone.title = texto; // aparece ao passar o mouse
+  icone.setAttribute("role", "img");
+  icone.setAttribute("aria-label", texto);
+  // Triângulo com exclamação (SVG fixo, sem dados do usuário)
+  icone.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M12 4 3 20h18L12 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />' +
+    '<path d="M12 10v4M12 17v.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />' +
+    "</svg>";
+  return icone;
+}
 
 // Desenha as prescrições: a mais antiga primeiro (é a que espera há mais tempo)
 function desenharPrescricoes(): void {
@@ -434,6 +460,14 @@ function desenharPrescricoes(): void {
     acao.textContent = "Clique para dispensar →";
 
     cartaoPrescricao.append(cab, local, paciente, meds, acao);
+
+    // NOVO: se algum medicamento está em falta (ou só tem lote vencido), o card fica amarelo e ganha o ícone de alerta
+    const faltantes = medicamentosCarregados ? medicamentosSemEstoque(p) : [];
+    if (faltantes.length > 0) {
+      cartaoPrescricao.classList.add("comanda--alerta");
+      cartaoPrescricao.appendChild(criarIconeAlerta(faltantes));
+    }
+
     cartaoPrescricao.addEventListener("click", () => void abrirDispensacao(p));
     gradePrescricoes.appendChild(cartaoPrescricao);
   });
@@ -490,7 +524,7 @@ function filtrarDisponiveis(lista: MedicamentoAPI[]): Medicamento[] {
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-// Busca os medicamentos na API e atualiza a vitrine e a prescrição
+// Busca os medicamentos na API e atualiza a vitrine, a prescrição e os alertas da fila
 async function carregarMedicamentos(): Promise<void> {
   avisoVitrine.textContent = "Carregando medicamentos... (o servidor pode levar alguns segundos para acordar)";
   try {
@@ -498,18 +532,22 @@ async function carregarMedicamentos(): Promise<void> {
     if (!resposta.ok) throw new Error(`Falha ao listar (status ${resposta.status}).`);
     const dados = (await resposta.json()) as MedicamentoAPI[];
     disponiveis = filtrarDisponiveis(dados);
+    medicamentosCarregados = true; // NOVO: agora os alertas da fila já podem ser calculados
     avisoVitrine.textContent = "";
     // Remove da prescrição qualquer item que deixou de estar disponível
     carrinho = carrinho.filter((item) => disponiveis.some((m) => m.id === item.medicamentoId));
     desenharVitrine();
     desenharCarrinho();
+    // NOVO: redesenha a fila (se ela estiver na tela) para mostrar/atualizar os cards amarelos
+    if (!prescricaoAtual) desenharPrescricoes();
   } catch (erro) {
     avisoVitrine.textContent = "Não foi possível carregar os medicamentos. Verifique a conexão e recarregue a página.";
     console.error(erro);
   }
 }
 
-// Desenha os cartões da vitrine (respeitando o texto da busca)
+// Desenha os cartões da vitrine (respeitando o texto da busca).
+// Os cartões são só informativos: não têm botão "Adicionar".
 function desenharVitrine(): void {
   grade.innerHTML = "";
   const termo = normalizar(campoBuscaVitrine.value.trim());
@@ -548,14 +586,7 @@ function desenharVitrine(): void {
     preco.className = "disp-card__preco";
     preco.textContent = formatarPreco(m.preco);
 
-    const botao = document.createElement("button");
-    botao.type = "button";
-    botao.className = "disp-btn disp-btn--prim disp-btn--cheio";
-    botao.textContent = "Adicionar";
-    botao.setAttribute("aria-label", `Adicionar ${m.nome} à prescrição`);
-    botao.addEventListener("click", () => adicionarDaVitrine(m));
-
-    cartao.append(titulo, detalhes, selo, estoque, preco, botao);
+    cartao.append(titulo, detalhes, selo, estoque, preco);
     grade.appendChild(cartao);
   });
 }
@@ -582,7 +613,7 @@ function atualizarTotal(): void {
   totalEl.textContent = formatarPreco(calcularTotal());
 }
 
-// Monta os itens do carrinho a partir dos medicamentos da prescrição recebida.
+// Monta os itens da dispensação a partir dos medicamentos da prescrição recebida (1 unidade de cada).
 // Para cada nome prescrito procura o lote disponível com a validade MAIS PRÓXIMA (sai primeiro quem vence antes).
 function montarItensPrescritos(): void {
   carrinho = [];
@@ -596,7 +627,7 @@ function montarItensPrescritos(): void {
     const escolhido = candidatosValidos[0];
     // Sem lote disponível, ou nome repetido na prescrição: não cria linha (o aviso mostra o que faltou)
     if (!escolhido || carrinho.some((item) => item.medicamentoId === escolhido.id)) return;
-    carrinho.push({ uid: proximoUid++, medicamentoId: escolhido.id, quantidade: 1, prescrito: true });
+    carrinho.push({ medicamentoId: escolhido.id, quantidade: 1 });
   });
 }
 
@@ -607,7 +638,7 @@ function nomesFaltantes(): string[] {
     const chave = normalizar(nomePrescrito);
     return !carrinho.some((item) => {
       const m = buscarDisponivel(item.medicamentoId);
-      return item.prescrito && m !== undefined && normalizar(m.nome) === chave;
+      return m !== undefined && normalizar(m.nome) === chave;
     });
   });
 }
@@ -619,31 +650,19 @@ function atualizarAvisoPrescricao(): void {
     faltantes.length > 0 ? `Sem lote válido em estoque para: ${faltantes.join("; ")}. Não é possível finalizar sem eles.` : "";
 }
 
-// Vitrine: adiciona 1 unidade (ou soma 1 se já estiver na dispensação)
-function adicionarDaVitrine(m: Medicamento): void {
-  const existente = carrinho.find((item) => item.medicamentoId === m.id);
-  if (existente) {
-    if (existente.quantidade >= m.estoque) {
-      mostrarMensagem(`Saldo máximo de ${m.nome}: ${m.estoque}.`, true);
-      return;
-    }
-    existente.quantidade += 1;
-  } else {
-    carrinho.push({ uid: proximoUid++, medicamentoId: m.id, quantidade: 1, prescrito: false });
-  }
-  desenharCarrinho();
-}
-
-// Desenha a lista "Medicamentos Selecionados"
+// Desenha a lista "Medicamentos Selecionados".
+// A quantidade é só um texto: não dá para alterar, nem remover ou adicionar medicamentos.
 function desenharCarrinho(): void {
   listaCarrinho.innerHTML = "";
   atualizarAvisoPrescricao();
 
-  // Nenhum medicamento escolhido ainda
+  // Nenhum medicamento da prescrição com estoque válido
   if (carrinho.length === 0) {
     const vazio = document.createElement("li");
     vazio.className = "vazio";
-    vazio.textContent = 'Nenhum medicamento selecionado. Clique em "Adicionar" em um dos medicamentos disponíveis.';
+    vazio.textContent = prescricaoAtual
+      ? "Nenhum medicamento da prescrição tem lote válido em estoque."
+      : "Abra uma prescrição para ver os medicamentos.";
     listaCarrinho.appendChild(vazio);
     atualizarTotal();
     return;
@@ -656,7 +675,7 @@ function desenharCarrinho(): void {
     const linha = document.createElement("li");
     linha.className = "disp-item";
 
-    // --- Topo: nome, lote/validade e botão de remover ---
+    // --- Topo: nome, lote/validade e selo "Prescrito" ---
     const topo = document.createElement("div");
     topo.className = "disp-item__topo";
 
@@ -671,44 +690,24 @@ function desenharCarrinho(): void {
     info.append(nome, lote);
 
     // Selo "Prescrito": este item veio da prescrição recebida
-    if (item.prescrito) {
-      const tag = document.createElement("span");
-      tag.className = "disp-item__tag";
-      tag.textContent = "Prescrito";
-      info.appendChild(tag);
-    }
-    topo.appendChild(info);
+    const tag = document.createElement("span");
+    tag.className = "disp-item__tag";
+    tag.textContent = "Prescrito";
+    info.appendChild(tag);
 
-    // Itens prescritos são obrigatórios: só os itens extras têm o botão de remover
-    if (!item.prescrito) {
-      const remover = document.createElement("button");
-      remover.type = "button";
-      remover.className = "disp-item__remover";
-      remover.textContent = "✕";
-      remover.setAttribute("aria-label", `Remover ${medicamento.nome} da prescrição`);
-      remover.addEventListener("click", () => {
-        carrinho = carrinho.filter((outro) => outro.uid !== item.uid);
-        desenharCarrinho();
-      });
-      topo.appendChild(remover);
-    }
+    topo.appendChild(info);
     linha.appendChild(topo);
 
-    // --- Base: quantidade, preço unitário e subtotal ---
+    // --- Base: quantidade (fixa), preço unitário e subtotal ---
     const base = document.createElement("div");
     base.className = "disp-item__base";
 
-    const rotuloQtd = document.createElement("label");
+    const rotuloQtd = document.createElement("span");
     rotuloQtd.className = "disp-item__qtd";
     rotuloQtd.append("Qtd. ");
-    const campoQtd = document.createElement("input");
-    campoQtd.type = "number";
-    campoQtd.min = "1";
-    campoQtd.max = String(medicamento.estoque);
-    campoQtd.step = "1";
-    campoQtd.value = String(item.quantidade);
-    campoQtd.setAttribute("aria-label", `Quantidade de ${medicamento.nome}`);
-    rotuloQtd.appendChild(campoQtd);
+    const qtd = document.createElement("strong");
+    qtd.textContent = String(item.quantidade);
+    rotuloQtd.appendChild(qtd);
 
     const unitario = document.createElement("span");
     unitario.className = "disp-item__unitario";
@@ -716,31 +715,7 @@ function desenharCarrinho(): void {
 
     const subtotal = document.createElement("strong");
     subtotal.className = "disp-item__subtotal";
-    const atualizarSubtotal = (): void => {
-      subtotal.textContent = formatarPreco(item.quantidade > 0 ? calcularSubtotal(medicamento.preco, item.quantidade) : 0);
-    };
-    atualizarSubtotal();
-
-    // Enquanto digita: recalcula subtotal e total sem redesenhar (o cursor não some)
-    campoQtd.addEventListener("input", () => {
-      const n = parseInt(campoQtd.value, 10);
-      item.quantidade = Number.isFinite(n) && n > 0 ? n : 0;
-      atualizarSubtotal();
-      atualizarTotal();
-    });
-    // Ao sair do campo: corrige valores inválidos e respeita o saldo
-    campoQtd.addEventListener("change", () => {
-      let n = parseInt(campoQtd.value, 10);
-      if (!Number.isFinite(n) || n < 1) n = 1;
-      if (n > medicamento.estoque) {
-        n = medicamento.estoque;
-        mostrarMensagem(`Saldo máximo de ${medicamento.nome}: ${medicamento.estoque}.`, true);
-      }
-      item.quantidade = n;
-      campoQtd.value = String(n);
-      atualizarSubtotal();
-      atualizarTotal();
-    });
+    subtotal.textContent = formatarPreco(calcularSubtotal(medicamento.preco, item.quantidade));
 
     base.append(rotuloQtd, unitario, subtotal);
     linha.appendChild(base);
@@ -758,7 +733,7 @@ async function abrirDispensacao(p: Prescricao): Promise<void> {
   await carregamentoInicial;
 
   prescricaoAtual = p;
-  campoSetor.value = CHAVE_DO_SETOR[p.setor];
+  campoSetor.value = p.setor; // mostra "UTI" ou "Enfermaria" direto no campo
   campoLeito.value = String(p.leito);
   campoPaciente.value = p.paciente;
   origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida ${tempoRelativo(p.recebidaEm)}`;
@@ -790,14 +765,6 @@ function fecharDispensacao(): void {
 
 btnVoltarPrescricoes.addEventListener("click", fecharDispensacao);
 
-// "Restaurar": volta a dispensação ao que veio na prescrição (tira os itens extras e acerta as quantidades)
-btnLimpar.addEventListener("click", () => {
-  if (!prescricaoAtual) return;
-  montarItensPrescritos();
-  desenharCarrinho();
-  mostrarMensagem("Dispensação restaurada conforme a prescrição.");
-});
-
 // ---------- 3) Validação e tela de check-in ----------
 
 // Confere tudo antes de abrir o check-in. Devolve o resumo ou uma mensagem de erro.
@@ -809,7 +776,8 @@ function validarPrescricao(): { erro: string } | ResumoCheckin {
 
   if (!prescricaoAtual) return { erro: "Abra uma prescrição para dispensar." };
 
-  const setor = SETORES[campoSetor.value];
+  // O setor vem direto da prescrição aberta
+  const setor = SETORES[prescricaoAtual.setor];
   if (!setor) return { erro: "Setor inválido na prescrição." };
 
   const numeroLeito = Number(campoLeito.value);
@@ -823,12 +791,12 @@ function validarPrescricao(): { erro: string } | ResumoCheckin {
     return { erro: `Medicamento prescrito sem lote válido em estoque: ${faltantes.join("; ")}.` };
   }
 
-  if (carrinho.length === 0) return { erro: "Selecione ao menos um medicamento na lista de disponíveis." };
+  if (carrinho.length === 0) return { erro: "Nenhum medicamento da prescrição tem lote válido em estoque." };
 
   const linhas: LinhaResumo[] = [];
   for (const item of carrinho) {
     const m = buscarDisponivel(item.medicamentoId);
-    if (!m) return { erro: "Um dos medicamentos selecionados não está mais disponível. Restaure a dispensação e tente novamente." };
+    if (!m) return { erro: "Um dos medicamentos da prescrição não está mais disponível. Volte às comandas e abra a prescrição novamente." };
     // Trava final: medicamento vencido NUNCA pode ser dispensado
     if (calcularSituacao(m.validade) === "vencido") {
       return { erro: `${m.nome} (lote ${m.lote}) está vencido e não pode ser dispensado.` };
@@ -975,7 +943,7 @@ checkinConfirmar.addEventListener("click", async () => {
     mostrarMensagem(
       `Dispensação registrada para ${leito} por ${usuarioAtual.nome} (${usuarioAtual.matricula}). Ela já está no Histórico.`,
     );
-    await carregarMedicamentos(); // atualiza os saldos
+    await carregarMedicamentos(); // atualiza os saldos (e os alertas dos cards da fila)
   } catch (erro) {
     checkinErro.textContent = erro instanceof Error ? erro.message : "Não foi possível registrar a dispensação.";
     console.error(erro);
@@ -989,8 +957,8 @@ checkinConfirmar.addEventListener("click", async () => {
 
 // ---------- Início ----------
 
-// Ao abrir a página: carrega os medicamentos válidos (necessários para achar os lotes prescritos)
-// e mostra as prescrições recebidas
+// Ao abrir a página: carrega os medicamentos válidos (necessários para achar os lotes prescritos
+// e para calcular os alertas dos cards) e mostra as prescrições recebidas
 desenharCarrinho();
 const carregamentoInicial: Promise<void> = carregarMedicamentos();
 void recarregarPrescricoes();
@@ -1000,6 +968,12 @@ window.setInterval(() => void recarregarPrescricoes(), 30000);
 // Se outra aba (ex.: Início) criar uma prescrição nova, a fila acompanha na hora
 window.addEventListener("storage", (evento) => {
   if (evento.key === CHAVE_PRESCRICOES) void recarregarPrescricoes();
+});
+
+// NOVO: ao voltar para esta aba, confere o estoque de novo (só se a fila estiver na tela,
+// para não mexer numa dispensação que está sendo preenchida)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !prescricaoAtual) void carregarMedicamentos();
 });
 
 // Torna este arquivo um módulo (cada página tem seu próprio escopo)
