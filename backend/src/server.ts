@@ -29,7 +29,7 @@ app.use("/notificacoes", notificacaoRoutes);
 app.use("/prescricoes", prescricaoRouter);
 
 app.listen(PORT, () => {
-  console.log(`🚀 Servidor rodando na porta ${PORT}`);
+  console.log(`Servidor rodando na porta ${PORT}`);
 });
 
 //Função que inicializa as tabelas no banco de dados
@@ -37,4 +37,4 @@ async function scriptStarterdDatabase() {
   await inicializarBanco();
 }
 
-scriptStarterdDatabase();
+//scriptStarterdDatabase();
