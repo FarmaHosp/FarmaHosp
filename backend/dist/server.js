@@ -23,10 +23,10 @@ app.use("/funcionarios", funcionario_route_1.default);
 app.use("/notificacoes", notificacao_route_js_1.default);
 app.use("/prescricoes", prescricao_route_1.default);
 app.listen(PORT, () => {
-    console.log(`Servidor rodando na porta ${PORT}`);
+    console.log(`🚀 Servidor rodando na porta ${PORT}`);
 });
-//Função que inicializa as tabelas no banco de dados
-async function scriptStarterdDatabase() {
-    await (0, initDatabase_1.inicializarBanco)();
-}
-//scriptStarterdDatabase();
+// //Função que inicializa as tabelas no banco de dados
+// async function scriptStarterdDatabase() {
+//   await inicializarBanco();
+// }
+// scriptStarterdDatabase();
