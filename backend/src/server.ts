@@ -37,4 +37,4 @@ async function scriptStarterdDatabase() {
   await inicializarBanco();
 }
 
-scriptStarterdDatabase();
+//scriptStarterdDatabase();
