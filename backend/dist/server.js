@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
+const initDatabase_1 = require("./database/initDatabase");
 const medicamento_route_1 = __importDefault(require("./modules/medicamentos/medicamento.route"));
 const funcionario_route_1 = __importDefault(require("./modules/funcionarios/funcionario.route"));
 const dispensacao_route_js_1 = require("./modules/dispensacoes/dispensacao.route.js");
