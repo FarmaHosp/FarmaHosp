@@ -1,55 +1,66 @@
 // ============================================================
 // dispensacaoHoje.ts - KPI "Dispensações hoje" (FarmaHosp)
-// Conta quantas dispensações foram registradas HOJE e mostra
-// o número no cartão do Início.
-//   - Atualiza sozinho quando uma dispensação é concluída na aba "Dispensação"
+// Conta quantas dispensações foram registradas HOJE, direto do back-end
+// (GET /dispensacoes), e mostra o número no cartão do Início.
+//   - Atualiza sozinho (a cada 30 s, ao voltar para a aba e ao voltar pelo botão "voltar")
 //   - Zera às 00:00: cada dia começa uma contagem nova
 // ============================================================
-// Mesma chave usada pelo dispensacao.ts ao gravar o histórico local
-const CHAVE_HISTORICO_DISPENSACOES = "farmahosp_historico_dispensacoes";
-// Compara dois dias no horário LOCAL (ano, mês e dia iguais)
-function mesmoDia(a, b) {
-    return (a.getFullYear() === b.getFullYear() &&
-        a.getMonth() === b.getMonth() &&
-        a.getDate() === b.getDate());
+const API_DISPENSACOES = "https://farmahosp-bh74.onrender.com/dispensacoes";
+// De quanto em quanto tempo o número é conferido de novo
+const INTERVALO_KPI_MS = 30000;
+// Já conseguimos carregar o número pelo menos uma vez?
+let jaCarregou = false;
+// "06/12/2026" (data de hoje no mesmo formato que o back-end usa em data_hora)
+function dataDeHojeNoFormatoDoBackend() {
+    const hoje = new Date();
+    const dia = String(hoje.getDate()).padStart(2, "0");
+    const mes = String(hoje.getMonth() + 1).padStart(2, "0");
+    return `${dia}/${mes}/${hoje.getFullYear()}`;
 }
-// Lê o histórico salvo e conta só os registros feitos hoje
-export function contarDispensacoesHoje() {
-    try {
-        const bruto = window.localStorage.getItem(CHAVE_HISTORICO_DISPENSACOES);
-        if (!bruto)
-            return 0;
-        const lista = JSON.parse(bruto);
-        if (!Array.isArray(lista))
-            return 0;
-        const hoje = new Date(); // a cada chamada pega o dia ATUAL (por isso vira sozinho à meia-noite)
-        return lista.filter((r) => {
-            const data = new Date(r.registradoEm);
-            // Ignora registros com data inválida
-            return !Number.isNaN(data.getTime()) && mesmoDia(data, hoje);
-        }).length;
-    }
-    catch {
-        // JSON quebrado ou localStorage indisponível: considera 0
+// Pergunta ao back-end e conta as dispensações de hoje (cada dispensação pode ter várias linhas)
+export async function contarDispensacoesHoje() {
+    const resposta = await fetch(API_DISPENSACOES);
+    if (!resposta.ok)
+        throw new Error(`Falha ao listar dispensações (status ${resposta.status}).`);
+    const dados = await resposta.json();
+    if (!Array.isArray(dados))
         return 0;
-    }
+    const hoje = dataDeHojeNoFormatoDoBackend(); // a cada chamada pega o dia ATUAL (vira sozinho à meia-noite)
+    const ids = new Set();
+    dados.forEach((linha) => {
+        if (String(linha.data_hora ?? "").startsWith(hoje))
+            ids.add(Number(linha.dispensacao_id));
+    });
+    return ids.size;
 }
 // Escreve o número e o texto de rodapé no cartão do KPI
-function atualizarKpi() {
+async function atualizarKpi() {
     const valor = document.getElementById("kpi-dispensacoes-valor");
     const rodape = document.getElementById("kpi-dispensacoes-rodape");
     if (!valor || !rodape)
         return;
-    const quantidade = contarDispensacoesHoje();
-    valor.textContent = quantidade.toLocaleString("pt-BR");
-    rodape.textContent =
-        quantidade === 0
-            ? "Nenhuma dispensação ainda"
-            : quantidade === 1
-                ? "1 dispensação registrada hoje"
-                : `${quantidade} dispensações registradas hoje`;
-    // Verde quando já houve dispensação (classe que já existe no CSS)
-    rodape.className = "kpi__rodape" + (quantidade > 0 ? " kpi__rodape--positivo" : "");
+    try {
+        const quantidade = await contarDispensacoesHoje();
+        jaCarregou = true;
+        valor.textContent = quantidade.toLocaleString("pt-BR");
+        rodape.textContent =
+            quantidade === 0
+                ? "Nenhuma dispensação ainda"
+                : quantidade === 1
+                    ? "1 dispensação registrada hoje"
+                    : `${quantidade} dispensações registradas hoje`;
+        // Verde quando já houve dispensação (classe que já existe no CSS)
+        rodape.className = "kpi__rodape" + (quantidade > 0 ? " kpi__rodape--positivo" : "");
+    }
+    catch (erro) {
+        console.error(erro);
+        // Se já havia um número na tela, mantém; senão, avisa
+        if (!jaCarregou) {
+            valor.textContent = "—";
+            rodape.textContent = "Não foi possível carregar";
+            rodape.className = "kpi__rodape";
+        }
+    }
 }
 // Agenda uma atualização para a próxima meia-noite (00:00) e repete todo dia
 function agendarViradaDoDia() {
@@ -58,25 +69,26 @@ function agendarViradaDoDia() {
     // +500 ms de folga para garantir que já é o dia novo
     const espera = proximaMeiaNoite.getTime() - agora.getTime() + 500;
     window.setTimeout(() => {
-        atualizarKpi(); // zera o contador do novo dia
+        void atualizarKpi(); // zera o contador do novo dia
         agendarViradaDoDia(); // agenda a próxima virada
     }, espera);
 }
 // Liga o KPI: mostra o valor agora e mantém atualizado
 export function iniciarKpiDispensacoes() {
-    atualizarKpi();
+    const valor = document.getElementById("kpi-dispensacoes-valor");
+    const rodape = document.getElementById("kpi-dispensacoes-rodape");
+    if (valor)
+        valor.textContent = "—";
+    if (rodape)
+        rodape.textContent = "Carregando...";
+    void atualizarKpi();
     agendarViradaDoDia();
-    // Outra aba (ex.: Dispensação) gravou o histórico -> atualiza na hora
-    window.addEventListener("storage", (evento) => {
-        if (evento.key === CHAVE_HISTORICO_DISPENSACOES)
-            atualizarKpi();
-    });
     // Voltou para esta aba/página (botão "voltar" ou troca de aba) -> confere de novo
-    window.addEventListener("pageshow", atualizarKpi);
+    window.addEventListener("pageshow", () => void atualizarKpi());
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden)
-            atualizarKpi();
+            void atualizarKpi();
     });
-    // Rede de segurança: confere a cada minuto (o navegador pode pausar o temporizador da meia-noite)
-    window.setInterval(atualizarKpi, 60000);
+    // Confere de tempos em tempos (pega dispensações feitas em outra aba, outro navegador ou outro computador)
+    window.setInterval(() => void atualizarKpi(), INTERVALO_KPI_MS);
 }

@@ -4,16 +4,14 @@
 //   1) KPIs de estoque: calculados com os medicamentos do catálogo (API)
 //      (o KPI "Dispensações hoje" é controlado só pelo dispensacaoHoje.ts)
 //   2) "Relação de Medicamentos": gráfico de rosca (% por categoria)
-//   3) "Prescrições": cards clicáveis que levam à aba Dispensação
+//   3) "Prescrições": fila que vem do BACK-END, consultada a cada 5 segundos
+//      e SEM limite de prescrições (cards clicáveis -> aba Dispensação)
 // ============================================================
 
 // As prescrições vêm do módulo compartilhado (o mesmo usado pela Dispensação)
 import {
-  CHAVE_PRESCRICOES,
-  USAR_MOCK_PRESCRICOES,
   buscarPrescricoes,
   ordenarPorPrioridade,
-  simularNovaPrescricao,
   tempoRelativo,
   urlDaPrescricao,
   type Prescricao,
@@ -31,41 +29,14 @@ const API_MEDICAMENTOS: string = `${API_BASE}/medicamentos`;
 // Lote que vence em até X dias recebe o alerta de validade
 const DIAS_ALERTA: number = 30;
 
-// Limite considerado "Baixo estoque" (estritamente abaixo de 20 unidades)
+// Lotes com saldo MENOR que isto entram no KPI "Baixo estoque" (mesmo limite do catalogo.ts)
 const LIMITE_BAIXO_ESTOQUE: number = 20;
 
-// De quanto em quanto tempo os KPIs e o gráfico se atualizam sozinhos (1 minuto)
-const INTERVALO_ATUALIZACAO_MS: number = 60000;
+// De quanto em quanto tempo os KPIs e o gráfico se atualizam sozinhos (15 segundos)
+const INTERVALO_ATUALIZACAO_MS: number = 15000;
 
-// Destinos dos 4 KPIs principais da tela Início
-interface RotaKpi {
-  seletor: string;
-  destino: string;
-  rotuloAcessivel: string;
-}
-
-const ROTAS_KPIS: RotaKpi[] = [
-  {
-    seletor: ".kpi--verde",
-    destino: "./catalogo.html",
-    rotuloAcessivel: "Itens em estoque — ir para o Catálogo de Fármacos",
-  },
-  {
-    seletor: ".kpi--ambar",
-    destino: "./catalogo.html?situacao=criticos",
-    rotuloAcessivel: "Alertas de validade — ver medicamentos vencidos e perto do vencimento no Catálogo",
-  },
-  {
-    seletor: ".kpi--azul",
-    destino: "./catalogo.html?situacao=baixo-estoque",
-    rotuloAcessivel: "Baixo estoque — ver medicamentos abaixo de 20 unidades no Catálogo",
-  },
-  {
-    seletor: ".kpi--vermelho",
-    destino: "./historico.html",
-    rotuloAcessivel: "Dispensações hoje — ir para o Histórico",
-  },
-];
+// ALTERADO: de quanto em quanto tempo o Início pergunta ao back-end se chegaram prescrições novas (1 minuto)
+const INTERVALO_PRESCRICOES_MS: number = 60000;
 
 // ---------- Categorias dos medicamentos ----------
 // O banco NÃO tem coluna de categoria. Por isso a categoria é descoberta pelo NOME do
@@ -124,10 +95,12 @@ interface Lote {
 interface Indicadores {
   itensEstoque: number; // unidades dentro da validade
   unidadesVencidas: number; // unidades vencidas (ficam fora da conta de estoque)
-  baixoEstoque: number; // lotes válidos com saldo > 0 e < LIMITE_BAIXO_ESTOQUE
-  categoriasBaixoEstoque: number; // categorias presentes nos lotes em baixo estoque
+  lotesAtivos: number; // lotes dentro da validade e com saldo
+  categoriasAtivas: number; // categorias com ao menos um lote ativo
   lotesVencidos: number;
   lotesAVencer: number;
+  lotesBaixoEstoque: number; // lotes válidos com saldo < LIMITE_BAIXO_ESTOQUE
+  categoriasBaixoEstoque: number; // categorias desses lotes
 }
 
 // Uma fatia do gráfico de rosca
@@ -174,31 +147,6 @@ function classificar(nome: string): Categoria {
   return CATEGORIAS.find((c) => c.palavras.some((p) => nomeLimpo.includes(p))) ?? CATEGORIA_OUTROS;
 }
 
-// Torna os cards de KPI clicáveis e acessíveis por teclado
-function configurarKpisNavegacao(): void {
-  ROTAS_KPIS.forEach(({ seletor, destino, rotuloAcessivel }) => {
-    const kpi = document.querySelector<HTMLElement>(seletor);
-    if (!kpi) return;
-
-    kpi.style.cursor = "pointer";
-    kpi.setAttribute("role", "link");
-    kpi.setAttribute("tabindex", "0");
-    kpi.setAttribute("aria-label", rotuloAcessivel);
-
-    const navegar = (): void => {
-      window.location.href = destino;
-    };
-
-    kpi.addEventListener("click", navegar);
-    kpi.addEventListener("keydown", (evento: KeyboardEvent) => {
-      if (evento.key === "Enter" || evento.key === " ") {
-        evento.preventDefault();
-        navegar();
-      }
-    });
-  });
-}
-
 // ---------- Referências aos elementos da tela ----------
 
 // KPIs do catálogo (o KPI "Dispensações hoje" é do dispensacaoHoje.ts)
@@ -206,8 +154,8 @@ const kpiEstoqueValor = obter<HTMLElement>("kpi-estoque-valor");
 const kpiEstoqueRodape = obter<HTMLElement>("kpi-estoque-rodape");
 const kpiAlertasValor = obter<HTMLElement>("kpi-alertas-valor");
 const kpiAlertasRodape = obter<HTMLElement>("kpi-alertas-rodape");
-const kpiBaixoEstoqueValor = obter<HTMLElement>("kpi-lotes-valor");
-const kpiBaixoEstoqueRodape = obter<HTMLElement>("kpi-lotes-rodape");
+const kpiLotesValor = obter<HTMLElement>("kpi-lotes-valor");
+const kpiLotesRodape = obter<HTMLElement>("kpi-lotes-rodape");
 
 // Quadro "Relação de Medicamentos"
 const roscaEl = obter<HTMLElement>("rosca");
@@ -216,8 +164,6 @@ const roscaEl = obter<HTMLElement>("rosca");
 const listaPrescricoes = obter<HTMLElement>("lista-prescricoes");
 const contadorPrescricoes = obter<HTMLElement>("prescricoes-contador");
 const avisoPrescricoes = obter<HTMLElement>("prescricoes-aviso");
-const btnSimular = obter<HTMLButtonElement>("btn-simular");
-const notaPrescricoes = obter<HTMLElement>("prescricoes-nota");
 
 // ============================================================
 // PARTE 1 - KPIs e gráfico (dados do catálogo)
@@ -260,24 +206,21 @@ function lotesAtivos(lotes: Lote[]): Lote[] {
   return lotes.filter((l) => l.situacao !== "vencido" && l.estoque > 0);
 }
 
-// Lotes ativos com saldo estritamente abaixo de LIMITE_BAIXO_ESTOQUE (20)
-function lotesEmBaixoEstoque(lotes: Lote[]): Lote[] {
-  return lotesAtivos(lotes).filter((l) => l.estoque < LIMITE_BAIXO_ESTOQUE);
-}
-
-// Calcula os números dos KPIs "Itens em estoque", "Alertas de validade" e "Baixo estoque"
+// Calcula os números dos KPIs "Itens em estoque", "Alertas de validade" e "Lotes ativos"
 function calcularIndicadores(lotes: Lote[]): Indicadores {
   const ativos = lotesAtivos(lotes);
-  const emBaixoEstoque = lotesEmBaixoEstoque(lotes);
   const comSaldo = lotes.filter((l) => l.estoque > 0);
   const vencidos = comSaldo.filter((l) => l.situacao === "vencido");
+  const baixos = ativos.filter((l) => l.estoque < LIMITE_BAIXO_ESTOQUE);
   return {
     itensEstoque: ativos.reduce((soma, l) => soma + l.estoque, 0),
     unidadesVencidas: vencidos.reduce((soma, l) => soma + l.estoque, 0),
-    baixoEstoque: emBaixoEstoque.length,
-    categoriasBaixoEstoque: new Set(emBaixoEstoque.map((l) => l.categoria.nome)).size,
+    lotesAtivos: ativos.length,
+    categoriasAtivas: new Set(ativos.map((l) => l.categoria.nome)).size,
     lotesVencidos: vencidos.length,
     lotesAVencer: comSaldo.filter((l) => l.situacao === "alerta").length,
+    lotesBaixoEstoque: baixos.length,
+    categoriasBaixoEstoque: new Set(baixos.map((l) => l.categoria.nome)).size,
   };
 }
 
@@ -307,21 +250,16 @@ function definirRodape(elemento: HTMLElement, texto: string, tom: "neutro" | "po
 function limparKpisDoCatalogo(mensagem: string): void {
   kpiEstoqueValor.textContent = "—";
   kpiAlertasValor.textContent = "—";
-  kpiBaixoEstoqueValor.textContent = "—";
-  definirRodape(kpiEstoqueRodape, mensagem);
+  kpiLotesValor.textContent = "—";
+  // (o KPI "Itens em estoque" não tem subtexto)
   definirRodape(kpiAlertasRodape, mensagem);
-  definirRodape(kpiBaixoEstoqueRodape, mensagem);
+  definirRodape(kpiLotesRodape, mensagem);
 }
 
 // Preenche os 3 KPIs do catálogo
 function mostrarIndicadores(ind: Indicadores): void {
-  // "Itens em estoque": total de unidades de lotes dentro da validade
+  // "Itens em estoque": só o número (unidades de lotes dentro da validade)
   kpiEstoqueValor.textContent = formatarNumero(ind.itensEstoque);
-  definirRodape(
-    kpiEstoqueRodape,
-    ind.unidadesVencidas > 0 ? `${formatarNumero(ind.unidadesVencidas)} un. vencidas fora da conta` : "Unidades dentro da validade",
-    "positivo",
-  );
 
   // "Alertas de validade": lotes com saldo que estão vencidos ou vencem em até DIAS_ALERTA dias
   const alertas = ind.lotesVencidos + ind.lotesAVencer;
@@ -334,13 +272,11 @@ function mostrarIndicadores(ind: Indicadores): void {
     alertas === 0 ? "positivo" : "negativo",
   );
 
-  // "Baixo estoque": lotes dentro da validade com saldo abaixo de LIMITE_BAIXO_ESTOQUE (20)
-  kpiBaixoEstoqueValor.textContent = String(ind.baixoEstoque).padStart(2, "0");
+  // "Baixo estoque": lotes dentro da validade com menos de LIMITE_BAIXO_ESTOQUE unidades
+  kpiLotesValor.textContent = formatarNumero(ind.lotesBaixoEstoque);
   definirRodape(
-    kpiBaixoEstoqueRodape,
-    ind.baixoEstoque === 0
-      ? `Nenhum lote abaixo de ${LIMITE_BAIXO_ESTOQUE} un.`
-      : `Abaixo de ${LIMITE_BAIXO_ESTOQUE} un. em ${ind.categoriasBaixoEstoque} ${ind.categoriasBaixoEstoque === 1 ? "categoria" : "categorias"}`,
+    kpiLotesRodape,
+    `${ind.categoriasBaixoEstoque} ${ind.categoriasBaixoEstoque === 1 ? "categoria" : "categorias"}`,
   );
 }
 
@@ -487,24 +423,49 @@ async function atualizarPainel(): Promise<void> {
 }
 
 // ============================================================
-// PARTE 2 - Quadro "Prescrições" (cards clicáveis -> Dispensação)
+// PARTE 2 - Quadro "Prescrições" (vêm do back-end; cards clicáveis -> Dispensação)
 // ============================================================
 
-// Prescrições na tela agora
+// Prescrições na tela agora (SEM limite: todas as pendentes aparecem; o quadro tem rolagem)
 let prescricoes: Prescricao[] = [];
 
-function formatarItemPrescrito(item: { nome: string; quantidade?: number } | string): string {
-  if (typeof item === "string") return item;
-  const qtd = Number(item?.quantidade);
-  return Number.isFinite(qtd) && qtd > 0 ? `${item.nome} (${qtd}x)` : item.nome;
+// True enquanto o aviso do quadro é de conexão ("carregando..." ou erro).
+// Assim, quando a busca dá certo, só apagamos esse aviso e não outros (ex.: "todos os leitos ocupados")
+let avisoDeConexao: boolean = false;
+
+// NOVO: true enquanto um pedido ao back-end está em andamento.
+// Evita acumular pedidos quando o servidor demora (ex.: acordando) e o intervalo é de só 5 segundos
+let buscandoPrescricoes: boolean = false;
+
+// NOVO: "assinatura" da lista que está desenhada (os ids, na ordem). Se a próxima busca trouxer
+// a mesma lista, não redesenhamos: só atualizamos o "há X min". Assim a rolagem e o foco não se perdem.
+let assinaturaDesenhada: string | null = null;
+
+// NOVO: atualiza só o texto "há X min" dos cards que já estão na tela
+function atualizarTempos(): void {
+  listaPrescricoes.querySelectorAll<HTMLTimeElement>("time.presc__tempo").forEach((elemento) => {
+    const data = new Date(elemento.dateTime);
+    if (!Number.isNaN(data.getTime())) elemento.textContent = tempoRelativo(data);
+  });
 }
 
-// Redesenha todas as prescrições (a mais antiga primeiro = prioridade)
+// Redesenha as prescrições (a mais antiga primeiro = prioridade), mas só se a lista mudou
 function desenharPrescricoes(): void {
-  listaPrescricoes.innerHTML = "";
   contadorPrescricoes.textContent = `${prescricoes.length} ${prescricoes.length === 1 ? "pendente" : "pendentes"}`;
 
-  if (prescricoes.length === 0) {
+  const ordenadas = ordenarPorPrioridade(prescricoes);
+  const assinatura = ordenadas.map((p) => p.id).join(",");
+  if (assinatura === assinaturaDesenhada) {
+    atualizarTempos();
+    return;
+  }
+  assinaturaDesenhada = assinatura;
+
+  // Guarda a posição da rolagem para devolvê-la depois de redesenhar
+  const posicaoRolagem = listaPrescricoes.scrollTop;
+  listaPrescricoes.innerHTML = "";
+
+  if (ordenadas.length === 0) {
     const vazio = document.createElement("li");
     vazio.className = "presc__vazio";
     vazio.textContent = "Nenhuma prescrição pendente.";
@@ -512,7 +473,7 @@ function desenharPrescricoes(): void {
     return;
   }
 
-  ordenarPorPrioridade(prescricoes).forEach((p) => {
+  ordenadas.forEach((p) => {
     const cartao = document.createElement("li");
     cartao.className = `presc presc--${p.setor === "UTI" ? "uti" : "enfermaria"}`;
 
@@ -520,14 +481,14 @@ function desenharPrescricoes(): void {
     const link = document.createElement("a");
     link.className = "presc__link";
     link.href = urlDaPrescricao(p.id);
-    link.setAttribute("aria-label", `Abrir na Dispensação: ${p.setor}, leito ${p.leito}, paciente ${p.paciente}`);
+    link.setAttribute("aria-label", `Abrir na Dispensação: ${p.setorNome ?? p.setor}, leito ${p.leito}, paciente ${p.paciente}`);
 
     // Topo: setor, leito e há quanto tempo chegou
     const topo = document.createElement("div");
     topo.className = "presc__topo";
     const setor = document.createElement("span");
     setor.className = "presc__setor";
-    setor.textContent = p.setor;
+    setor.textContent = p.setorNome ?? p.setor; // nome do setor enviado pelo back-end
     const leito = document.createElement("strong");
     leito.className = "presc__leito";
     leito.textContent = `Leito ${String(p.leito).padStart(2, "0")}`;
@@ -548,11 +509,13 @@ function desenharPrescricoes(): void {
     // Medicamentos prescritos
     const meds = document.createElement("ul");
     meds.className = "presc__meds";
-    p.medicamentos.forEach((item) => {
-      const li = document.createElement("li");
-      li.textContent = formatarItemPrescrito(item);
-      meds.appendChild(li);
-    });
+    p.itens
+      .filter((i) => i.restante > 0)
+      .forEach((i) => {
+        const li = document.createElement("li");
+        li.textContent = `${i.nome} — ${i.restante} un.`;
+        meds.appendChild(li);
+      });
 
     // Dica visual de que o card é clicável
     const acao = document.createElement("span");
@@ -563,39 +526,79 @@ function desenharPrescricoes(): void {
     cartao.appendChild(link);
     listaPrescricoes.appendChild(cartao);
   });
+
+  // Devolve a rolagem para onde estava (assim uma prescrição nova não "puxa" a lista para o topo)
+  listaPrescricoes.scrollTop = posicaoRolagem;
 }
 
-// Busca as prescrições (exemplo ou API) e redesenha o quadro
+// Busca as prescrições no back-end e redesenha o quadro
 async function recarregarPrescricoes(): Promise<void> {
+  // Se o pedido anterior ainda não terminou, pula este ciclo
+  if (buscandoPrescricoes) return;
+  buscandoPrescricoes = true;
   try {
     prescricoes = await buscarPrescricoes();
+    // Deu certo: se o aviso era de conexão (carregando ou erro), apaga
+    if (avisoDeConexao) {
+      avisoPrescricoes.textContent = "";
+      avisoDeConexao = false;
+    }
   } catch (erro) {
-    avisoPrescricoes.textContent = "Não foi possível carregar as prescrições.";
+    // Falhou: avisa e mantém a lista anterior na tela; a próxima consulta tenta de novo
+    avisoPrescricoes.textContent = "Não foi possível carregar as prescrições. Tentando novamente...";
+    avisoDeConexao = true;
     console.error(erro);
+  } finally {
+    buscandoPrescricoes = false;
   }
   desenharPrescricoes();
 }
-
-// Botão "Simular nova prescrição": cria uma prescrição de exemplo num leito livre
-btnSimular.addEventListener("click", () => {
-  const nova = simularNovaPrescricao();
-  avisoPrescricoes.textContent = nova ? "" : "Todos os leitos já têm prescrição pendente. Dispense alguma na aba Dispensação.";
-  void recarregarPrescricoes();
-});
 
 // ============================================================
 // Início
 // ============================================================
 
-configurarKpisNavegacao();
-
 // Antes dos dados chegarem, mostra "—" nos KPIs do catálogo
 limparKpisDoCatalogo("Carregando...");
 avisoNaRosca("Carregando medicamentos... (o servidor pode levar alguns segundos para acordar)");
 
-// O botão de simulação e a nota só existem enquanto os dados forem de exemplo
-btnSimular.hidden = !USAR_MOCK_PRESCRICOES;
-notaPrescricoes.hidden = !USAR_MOCK_PRESCRICOES;
+// O botão "Simular nova prescrição" e a nota de exemplo não existem mais: esconde o que sobrou no HTML
+// (se quiser, apague do inicio.html os elementos #btn-simular e #prescricoes-nota)
+document.getElementById("btn-simular")?.setAttribute("hidden", "");
+document.getElementById("prescricoes-nota")?.setAttribute("hidden", "");
+
+// O primeiro carregamento pode demorar (o servidor "acorda")
+avisoPrescricoes.textContent = "Carregando prescrições... (o servidor pode levar alguns segundos para acordar)";
+avisoDeConexao = true;
+
+// KPI "Itens em estoque": sem subtexto, só título e número
+kpiEstoqueRodape.hidden = true;
+
+// Transforma um cartão de KPI em link (funciona com mouse e teclado)
+function tornarKpiClicavel(cartao: HTMLElement | null | undefined, destino: string, dica: string): void {
+  if (!cartao) return;
+  cartao.classList.add("kpi--clicavel");
+  cartao.tabIndex = 0;
+  cartao.setAttribute("role", "link");
+  cartao.title = dica;
+  const ir = (): void => {
+    window.location.href = destino;
+  };
+  cartao.addEventListener("click", ir);
+  cartao.addEventListener("keydown", (evento) => {
+    if (evento.key === "Enter" || evento.key === " ") {
+      evento.preventDefault();
+      ir();
+    }
+  });
+}
+
+// Cada KPI leva a uma página (o catalogo.ts lê ?situacao= e aplica os filtros)
+const cartoesKpi = document.querySelectorAll<HTMLElement>(".kpi");
+tornarKpiClicavel(kpiEstoqueValor.closest<HTMLElement>(".kpi"), "./catalogo.html", "Abrir o Catálogo de Medicamentos");
+tornarKpiClicavel(kpiAlertasValor.closest<HTMLElement>(".kpi"), "./catalogo.html?situacao=criticos", "Ver vencidos e perto do vencimento");
+tornarKpiClicavel(kpiLotesValor.closest<HTMLElement>(".kpi"), "./catalogo.html?situacao=baixo-estoque", `Ver medicamentos com menos de ${LIMITE_BAIXO_ESTOQUE} unidades`);
+tornarKpiClicavel(cartoesKpi[3], "./historico.html", "Abrir o Histórico de dispensações");
 
 void recarregarPrescricoes();
 void atualizarPainel();
@@ -608,15 +611,15 @@ window.setInterval(atualizarPainel, INTERVALO_ATUALIZACAO_MS);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     void atualizarPainel();
-    void recarregarPrescricoes(); // ex.: voltou da Dispensação, onde uma prescrição foi atendida
+    void recarregarPrescricoes(); // ao voltar para a aba, já busca o que chegou enquanto ela estava em segundo plano
   }
 });
-// Atualiza as prescrições e o "há X min" a cada 30 segundos
-window.setInterval(() => void recarregarPrescricoes(), 30000);
-// Se outra aba do navegador mexer nas prescrições, esta tela acompanha na hora
-window.addEventListener("storage", (evento) => {
-  if (evento.key === CHAVE_PRESCRICOES) void recarregarPrescricoes();
+// Voltando pelo botão "voltar" do navegador a página pode vir do cache: atualiza os KPIs na hora
+window.addEventListener("pageshow", (evento) => {
+  if (evento.persisted) void atualizarPainel();
 });
+// ALTERADO: pergunta ao back-end por prescrições novas a cada 5 s (isso também atualiza o "há X min")
+window.setInterval(() => void recarregarPrescricoes(), INTERVALO_PRESCRICOES_MS);
 
 // Torna este arquivo um módulo (cada página tem seu próprio escopo)
 export {};

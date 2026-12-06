@@ -1,12 +1,9 @@
 // ============================================================
 // catalogo.ts - Página "Catálogo de Fármacos" (FarmaHosp)
-// Responsável por: consumir a API (ou dados mockados em memória),
+// Responsável por: consumir a API,
 // listar os medicamentos, pesquisar e filtrar por situação e quantidade
 // na tabela, espelhar os campos no frasco, animar o cadastro e excluir.
 // ============================================================
-
-// Alterna entre dados mockados em memória (true) e a API real (false)
-const USAR_MOCK: boolean = false;
 
 // Endereço da API de medicamentos (ajuste a porta/rota conforme o seu back-end)
 const API_URL: string = "https://farmahosp-bh74.onrender.com/medicamentos";
@@ -97,57 +94,6 @@ function paraAPI(m: Medicamento) {
     estoque: m.quantidade,
   };
 }
-
-// Array inicial de medicamentos para testes locais no front-end
-const medicamentosMock: Medicamento[] = [
-  {
-    id: 1,
-    nome: "Tylenol / Paracetamol 750mg",
-    lote: "L2025A",
-    validade: "2027-08-15",
-    preco_unitario: 24.9,
-    quantidade: 120,
-  },
-  {
-    id: 2,
-    nome: "Dipirona monoidratada 500mg",
-    lote: "D8841B",
-    validade: "2026-12-20",
-    preco_unitario: 11.5,
-    quantidade: 45,
-  },
-  {
-    id: 3,
-    nome: "Amoxil / Amoxicilina 500mg",
-    lote: "AM309C",
-    validade: "2026-04-10",
-    preco_unitario: 38.0,
-    quantidade: 18,
-  },
-  {
-    id: 4,
-    nome: "Losartana potássica 50mg",
-    lote: "LS772D",
-    validade: "2028-02-28",
-    preco_unitario: 15.75,
-    quantidade: 200,
-  },
-  {
-    id: 5,
-    nome: "Omeprazol 20mg",
-    lote: "OM104E",
-    validade: "2026-12-28",
-    preco_unitario: 19.3,
-    quantidade: 60,
-  },
-];
-
-// Cópia mutável usada durante a sessão de testes em memória
-let estoqueMock: Medicamento[] = medicamentosMock.map((m) => ({ ...m }));
-
-// Controla o próximo ID gerado ao cadastrar no mock
-let proximoIdMock: number =
-  estoqueMock.reduce((maior, item) => Math.max(maior, item.id ?? 0), 0) + 1;
 
 // Busca um elemento pelo id e avisa com clareza se ele não existir no HTML
 function obter<T extends HTMLElement>(id: string): T {
@@ -437,20 +383,10 @@ function guardarFrasco(): Promise<void> {
   });
 }
 
-// ---------- 4) Comunicação com a API (ou Mock em memória) ----------
-
-// Pequeno atraso artificial para simular latência de rede durante os testes
-function simularLatencia(ms: number = 250): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+// ---------- 4) Comunicação com a API ----------
 
 // Lista todos os medicamentos (GET)
 async function buscarMedicamentos(): Promise<Medicamento[]> {
-  if (USAR_MOCK) {
-    await simularLatencia(150);
-    return estoqueMock.map((m) => ({ ...m }));
-  }
-
   // Faz a requisição
   const resposta = await fetch(API_URL);
   // Interrompe se o servidor respondeu com erro
@@ -462,15 +398,6 @@ async function buscarMedicamentos(): Promise<Medicamento[]> {
 
 // Cadastra um novo medicamento (POST)
 async function enviarMedicamento(dados: Medicamento): Promise<void> {
-  if (USAR_MOCK) {
-    await simularLatencia(300);
-    estoqueMock.push({
-      ...dados,
-      id: proximoIdMock++,
-    });
-    return;
-  }
-
   // Envia os dados em JSON
   const resposta = await fetch(API_URL, {
     method: "POST",
@@ -483,13 +410,6 @@ async function enviarMedicamento(dados: Medicamento): Promise<void> {
 
 // Exclui um medicamento informando o motivo (DELETE)
 async function excluirMedicamento(id: number, motivo: string): Promise<void> {
-  if (USAR_MOCK) {
-    await simularLatencia(250);
-    console.info(`[MOCK DELETE] Medicamento id=${id} excluído. Motivo: "${motivo}"`);
-    estoqueMock = estoqueMock.filter((item) => item.id !== id);
-    return;
-  }
-
   // Envia o motivo no corpo da requisição
   const resposta = await fetch(`${API_URL}/${id}`, {
     method: "DELETE",
@@ -908,7 +828,7 @@ formulario.addEventListener("submit", async (evento) => {
 // Cabeçalho da tabela fixo durante a rolagem
 fixarCabecalho();
 
-// Ao abrir a página, carrega a lista de medicamentos da API (ou do mock)
+// Ao abrir a página, carrega a lista de medicamentos da API
 carregarCatalogo();
 
 // Torna este arquivo um módulo (cada página tem seu próprio escopo; use type="module" no HTML)

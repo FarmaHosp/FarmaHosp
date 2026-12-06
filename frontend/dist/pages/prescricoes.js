@@ -1,56 +1,38 @@
 // ============================================================
 // prescricoes.ts - Módulo COMPARTILHADO das prescrições (FarmaHosp)
 // Usado pelas páginas Início (inicio.ts) e Dispensação (dispensacao.ts).
-// Enquanto o back-end não existe, as prescrições ficam guardadas no
-// localStorage do navegador; assim as duas páginas enxergam os mesmos dados.
+// TODAS as informações vêm do BACK-END (GET /prescricoes e GET /dispensacoes).
+// O front só lê e mostra: quem cria as prescrições, escolhe os lotes e atualiza o status é o back-end.
 // ============================================================
 // ---------- Configurações ----------
-// true  = usa os dados de exemplo (guardados no localStorage) para testar
-// false = busca as prescrições na API_PRESCRICOES (quando o back-end estiver pronto)
-export const USAR_MOCK_PRESCRICOES = true;
-// FUTURO: rota que o back-end vai criar para as prescrições médicas (ainda não existe)
-const API_PRESCRICOES = "https://farmahosp-bh74.onrender.com/prescricoes";
-// Nome da "gaveta" do localStorage (exportada para as páginas ouvirem mudanças vindas de outra aba)
-export const CHAVE_PRESCRICOES = "farmahosp:prescricoes";
-export const LEITOS_POR_SETOR = 5;
-export const SETORES = ["UTI", "Enfermaria"];
-// ---------- Dados de exemplo ----------
-// ATENÇÃO: os nomes dos medicamentos precisam ser IGUAIS aos do catálogo (já sem "ampola", "frasco"...),
-// porque é por eles que a Dispensação encontra o lote disponível de cada medicamento prescrito.
-// Pacientes fictícios usados na simulação
-const PACIENTES_EXEMPLO = [
-    "Maria das Graças Oliveira",
-    "João Carlos Pereira",
-    "Antônia Ferreira Lima",
-    "Roberto Alves Nogueira",
-    "Luciana Martins Costa",
-    "Francisco de Assis Ribeiro",
-    "Helena Duarte Barros",
-    "Paulo Sérgio Teixeira",
-    "Beatriz Nascimento Rocha",
-    "Marcos Vinícius Andrade",
-];
-// Conjuntos de medicamentos fictícios usados na simulação
-const KITS_EXEMPLO = [
-    ["Adrenalina 1mg/mL", "Atropina Sulfato 0,25mg/mL"],
-    ["Amiodarona 50mg/mL"],
-    ["Ceftriaxona Sódica 1g", "Dipirona Sódica 500mg/mL"],
-    ["Amoxicilina 500mg", "Buscopan Composto"],
-    ["Amiodarona 50mg/mL", "Adrenalina 1mg/mL", "Atropina Sulfato 0,25mg/mL"],
-    ["Buscopan Composto", "Dipirona Sódica 500mg/mL"],
-];
+const API_BASE = "https://farmahosp-bh74.onrender.com";
+const API_PRESCRICOES = `${API_BASE}/prescricoes`;
+const API_DISPENSACOES = `${API_BASE}/dispensacoes`;
+// Status que o back-end aceita para novas dispensações (dispensacao.repository: PENDENTE e PARCIALMENTE_DISPENSADA)
+const STATUS_NA_FILA = ["PENDENTE", "PARCIALMENTE_DISPENSADA"];
+// Setores que o back-end envia (enum SetorEnfermaria do prescricao.type) e como aparecem na tela.
+// OBS.: o back-end escreve "EMFERMARIA" (com M); "ENFERMARIA" também é aceito, caso corrijam lá.
+const NOMES_SETOR = {
+    UTI_ADULTO: "UTI Adulto",
+    CLINICA_MEDICA: "Clínica Médica",
+    EMFERMARIA: "Enfermaria",
+    ENFERMARIA: "Enfermaria",
+};
 // ---------- Funções de apoio ----------
-// Remove acentos e maiúsculas
-function normalizar(texto) {
-    return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Remove do nome a forma farmacêutica, o volume da embalagem e a via "IV"
+// (mesma regra do catálogo e da Dispensação, só para EXIBIR o nome)
+// "Dipirona Sódica 500mg/mL Ampola 2mL" -> "Dipirona Sódica 500mg/mL"
+function limparNome(nome) {
+    return nome
+        .replace(/\s+(?:frasco-ampola|frasco|ampola|bolsa|seringa|c[aá]psula|comprimido)(?:\s+\d+(?:,\d+)?\s?ml)?(?=\s|$)/gi, "")
+        .replace(/\s+IV(?=\s|$)/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
 }
-// Cria uma data "X minutos atrás"
-function minutosAtras(minutos) {
-    return new Date(Date.now() - minutos * 60000);
-}
-// Escolhe um item aleatório de uma lista
-function sortear(itens) {
-    return itens[Math.floor(Math.random() * itens.length)];
+// Chave usada para comparar nomes do MESMO jeito que o back-end: LOWER(BTRIM(nome)).
+// (Não tira acentos nem "ampola": se o nome da prescrição não for igual ao do lote, o back-end não acha o lote.)
+export function chaveDoBackend(nome) {
+    return nome.trim().toLowerCase();
 }
 // "há 5 min", "há 2 h"...
 export function tempoRelativo(data) {
@@ -72,137 +54,97 @@ export function ordenarPorPrioridade(prescricoes) {
 export function urlDaPrescricao(id) {
     return `./dispensacao.html?prescricao=${id}`;
 }
-// ---------- Armazenamento (localStorage) ----------
-// Lê as prescrições guardadas. Devolve null se ainda não existe nada guardado.
-function lerSalvas() {
-    try {
-        const texto = localStorage.getItem(CHAVE_PRESCRICOES);
-        if (texto === null)
-            return null;
-        const prescricoesSalvas = JSON.parse(texto);
-        return prescricoesSalvas.map((p) => ({ ...p, recebidaEm: new Date(p.recebidaEm) }));
-    }
-    catch {
-        return null;
-    }
+// ---------- Leitura do back-end ----------
+// Converte o setor do back-end no grupo da tela (UTI / Enfermaria) e no nome para exibir
+function interpretarSetor(bruto) {
+    const texto = String(bruto ?? "").trim().toUpperCase();
+    const setor = texto.startsWith("UTI") ? "UTI" : "Enfermaria";
+    const nome = NOMES_SETOR[texto] ??
+        (texto
+            ? texto
+                .replace(/_/g, " ")
+                .toLowerCase()
+                .replace(/(^|\s)\S/g, (letra) => letra.toUpperCase())
+            : "Setor não informado");
+    return { setor, nome };
 }
-// Guarda a lista inteira
-function gravarSalvas(prescricoes) {
-    try {
-        const salvas = prescricoes.map((p) => ({
-            ...p,
-            recebidaEm: p.recebidaEm.toISOString(),
-        }));
-        localStorage.setItem(CHAVE_PRESCRICOES, JSON.stringify(salvas));
-    }
-    catch (erro) {
-        console.error("Não foi possível guardar as prescrições.", erro);
-    }
+// Quanto de cada medicamento já foi dispensado em cada prescrição (vem do histórico de dispensações).
+// Chave: "<id da prescrição>|<nome do medicamento no formato do back-end>"
+async function buscarQuantidadesDispensadas() {
+    const resposta = await fetch(API_DISPENSACOES);
+    if (!resposta.ok)
+        throw new Error(`Falha ao listar dispensações (status ${resposta.status}).`);
+    const dados = await resposta.json();
+    const mapa = new Map();
+    if (!Array.isArray(dados))
+        return mapa;
+    dados.forEach((linha) => {
+        const chave = `${Number(linha.prescricao_id)}|${chaveDoBackend(String(linha.medicamento_nome ?? ""))}`;
+        mapa.set(chave, (mapa.get(chave) ?? 0) + (Number(linha.quantidade) || 0));
+    });
+    return mapa;
 }
-// Prescrições iniciais de exemplo (criadas só na primeira vez que o sistema abre)
-function prescricoesIniciais() {
-    return [
-        {
-            id: 1,
-            setor: "UTI",
-            leito: 2,
-            paciente: "Maria das Graças Oliveira",
-            medicamentos: ["Adrenalina 1mg/mL", "Amiodarona 50mg/mL", "Atropina Sulfato 0,25mg/mL"],
-            recebidaEm: minutosAtras(35),
-        },
-        {
-            id: 2,
-            setor: "Enfermaria",
-            leito: 4,
-            paciente: "João Carlos Pereira",
-            medicamentos: ["Ceftriaxona Sódica 1g", "Buscopan Composto"],
-            recebidaEm: minutosAtras(18),
-        },
-        {
-            id: 3,
-            setor: "UTI",
-            leito: 5,
-            paciente: "Roberto Alves Nogueira",
-            medicamentos: ["Amiodarona 50mg/mL"],
-            recebidaEm: minutosAtras(4),
-        },
-    ];
-}
-// Lista do modo exemplo: se nunca foi criada, cria e guarda
-function carregarMock() {
-    let prescricoes = lerSalvas();
-    if (prescricoes === null) {
-        prescricoes = prescricoesIniciais();
-        gravarSalvas(prescricoes);
-    }
-    return prescricoes;
-}
-// ---------- API (usada quando USAR_MOCK_PRESCRICOES = false) ----------
-// Aceita o item da API nos formatos mais prováveis. AJUSTE aqui quando o back-end definir o JSON.
-// Formato esperado (sugestão):
-//   { id, setor: "UTI" | "Enfermaria", leito: 3, paciente: "Nome",
-//     medicamentos: ["Dipirona Sódica 500mg/mL", ...] (ou [{ nome: "..." }]), criado_em: "2026-12-04T10:00:00Z" }
-function normalizarPrescricao(bruto) {
+// Converte uma prescrição do back-end (prescricao.repository) para o modelo usado na tela.
+// Formato que o back-end envia:
+//   { id, id_externo, leito_id, paciente, setor, data_emissao, data_recebimento, status,
+//     medicamentos: [{ id, medicamento_id, nome_medicamento, quantidade }] }
+function normalizarPrescricao(bruto, dispensadas) {
     const p = (typeof bruto === "object" && bruto !== null ? bruto : {});
-    const itensMedicamentos = Array.isArray(p.medicamentos) ? p.medicamentos : [];
-    const medicamentos = itensMedicamentos.map((m) => typeof m === "string" ? m : String(m?.nome ?? "Medicamento"));
-    const data = new Date(String(p.criado_em ?? p.recebida_em ?? ""));
+    const id = Number(p.id ?? 0);
+    const itensBrutos = Array.isArray(p.medicamentos) ? p.medicamentos : [];
+    const itens = itensBrutos.map((m, indice) => {
+        const item = (typeof m === "object" && m !== null ? m : {});
+        const nomeBruto = String(item.nome_medicamento ?? item.nome ?? "").trim();
+        const quantidade = Number(item.quantidade ?? 0) || 0;
+        const dispensada = dispensadas.get(`${id}|${chaveDoBackend(nomeBruto)}`) ?? 0;
+        return {
+            id: Number(item.id ?? indice + 1),
+            medicamentoId: Number(item.medicamento_id) > 0 ? Number(item.medicamento_id) : undefined,
+            nomeBruto,
+            nome: limparNome(nomeBruto) || "Medicamento",
+            quantidade,
+            dispensada,
+            restante: Math.max(0, quantidade - dispensada),
+        };
+    });
+    const data = new Date(String(p.data_recebimento ?? p.data_emissao ?? ""));
+    const { setor, nome } = interpretarSetor(p.setor);
     return {
-        id: Number(p.id ?? 0),
-        setor: normalizar(String(p.setor ?? "")) === "uti" ? "UTI" : "Enfermaria",
-        leito: Number(p.leito ?? 0),
-        paciente: String(p.paciente ?? p.paciente_nome ?? "Paciente não informado"),
-        medicamentos,
+        id,
+        status: String(p.status ?? ""),
+        setor,
+        setorNome: nome,
+        leito: Number(p.leito_id ?? 0),
+        paciente: String(p.paciente ?? "").trim() || "Não informado",
+        medicamentos: itens.filter((i) => i.restante > 0).map((i) => i.nome),
+        itens,
         recebidaEm: Number.isNaN(data.getTime()) ? new Date() : data,
     };
 }
 // ---------- Funções usadas pelas páginas ----------
-// Devolve as prescrições pendentes: de exemplo (mock) ou da API (quando o back-end existir)
+// Devolve as prescrições a atender (PENDENTE e PARCIALMENTE_DISPENSADA), SEM limite de quantidade.
+// Só aparecem as que ainda têm algo a dispensar.
 export async function buscarPrescricoes() {
-    if (USAR_MOCK_PRESCRICOES)
-        return carregarMock();
-    const resposta = await fetch(API_PRESCRICOES);
-    if (!resposta.ok)
-        throw new Error(`Falha ao listar prescrições (status ${resposta.status}).`);
-    const dados = await resposta.json();
-    return (Array.isArray(dados) ? dados : []).map(normalizarPrescricao);
-}
-// Tira a prescrição da fila (chamada depois que a dispensação foi registrada)
-export async function removerPrescricao(id) {
-    if (USAR_MOCK_PRESCRICOES) {
-        gravarSalvas(carregarMock().filter((p) => p.id !== id));
-        return;
-    }
-    // FUTURO: com o back-end pronto, ele mesmo deve marcar a prescrição como atendida
-    // ao receber a dispensação, ou o front chama aqui a rota de atualização.
-}
-// Botão "Simular nova prescrição": cria uma prescrição de exemplo num leito livre.
-// Devolve a nova prescrição, ou null se todos os leitos já têm prescrição pendente.
-export function simularNovaPrescricao() {
-    const prescricoesAtuais = carregarMock();
-    // Um leito só tem um paciente por vez: procura os leitos sem prescrição pendente
-    const leitosLivres = [];
-    SETORES.forEach((setor) => {
-        for (let leito = 1; leito <= LEITOS_POR_SETOR; leito++) {
-            if (!prescricoesAtuais.some((p) => p.setor === setor && p.leito === leito)) {
-                leitosLivres.push({ setor, leito });
-            }
-        }
+    // Uma consulta por status (o back-end aceita um status por vez), todas ao mesmo tempo
+    const listas = await Promise.all(STATUS_NA_FILA.map(async (status) => {
+        const resposta = await fetch(`${API_PRESCRICOES}?status=${encodeURIComponent(status)}`);
+        if (!resposta.ok)
+            throw new Error(`Falha ao listar prescrições (status ${resposta.status}).`);
+        const dados = await resposta.json();
+        return Array.isArray(dados) ? dados : [];
+    }));
+    const brutas = [].concat(...listas);
+    // A lista de prescrições não informa o que já foi dispensado: para as parcialmente dispensadas,
+    // o front soma as quantidades do histórico de dispensações
+    const temParcial = brutas.some((b) => b?.status === "PARCIALMENTE_DISPENSADA");
+    const dispensadas = temParcial ? await buscarQuantidadesDispensadas() : new Map();
+    const idsVistos = new Set();
+    return brutas
+        .map((b) => normalizarPrescricao(b, dispensadas))
+        .filter((p) => {
+        if (idsVistos.has(p.id))
+            return false;
+        idsVistos.add(p.id);
+        return p.itens.some((i) => i.restante > 0);
     });
-    if (leitosLivres.length === 0)
-        return null;
-    const destino = sortear(leitosLivres);
-    // Evita repetir um paciente que já está em outro leito
-    const pacientesEmUso = prescricoesAtuais.map((p) => p.paciente);
-    const pacientesLivres = PACIENTES_EXEMPLO.filter((nome) => !pacientesEmUso.includes(nome));
-    const novaPrescricao = {
-        id: prescricoesAtuais.reduce((maior, p) => Math.max(maior, p.id), 0) + 1,
-        setor: destino.setor,
-        leito: destino.leito,
-        paciente: sortear(pacientesLivres.length > 0 ? pacientesLivres : PACIENTES_EXEMPLO),
-        medicamentos: sortear(KITS_EXEMPLO),
-        recebidaEm: new Date(),
-    };
-    gravarSalvas([...prescricoesAtuais, novaPrescricao]);
-    return novaPrescricao;
 }
