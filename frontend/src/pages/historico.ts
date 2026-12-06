@@ -2,7 +2,8 @@
 // historico.ts - Página "Histórico de Dispensações" (FarmaHosp)
 // Responsável por: pesquisar registros, aplicar filtros avançados,
 // ordenar dispensações por data e valor e atualizar o contador
-// de filtros ativos. Os registros vêm do back-end (GET /dispensacoes).
+// de filtros ativos, calcular os indicadores (KPIs) do mês e exportar
+// o relatório em Excel ou PDF. Os registros vêm do back-end (GET /dispensacoes).
 // ============================================================
 
 // ---------- 1) Referências aos elementos HTML ----------
@@ -712,7 +713,8 @@ function renderizarTabela(registros: Dispensacao[]): void {
 
         const linha = document.createElement("tr");
 
-        // Dados lidos pelos filtros, pela ordenação e pela pesquisa
+        // Dados lidos pelos filtros, pela ordenação, pela pesquisa e pela exportação
+        linha.dataset.id = String(registro.id);
         linha.dataset.data = registro.dataHora.slice(0, 10);
         linha.dataset.dataHora = registro.dataHora;
         linha.dataset.acao = registro.acao;
@@ -833,6 +835,7 @@ async function carregarHistorico(): Promise<void> {
 
         renderizarTabela(dispensacoesCarregadas);
         preencherFiltrosComDados(dispensacoesCarregadas);
+        atualizarKpis(dispensacoesCarregadas);
 
         // Reaplica pesquisa, filtros e ordenação escolhidos pelo usuário
         aplicarFiltros();
@@ -840,6 +843,7 @@ async function carregarHistorico(): Promise<void> {
     } catch (erro) {
         console.error(erro);
         tabela.innerHTML = "";
+        mostrarKpisIndisponiveis();
         quantidadeRegistros.textContent =
             "Não foi possível carregar o histórico. Verifique a conexão e recarregue a página.";
     }
@@ -917,7 +921,491 @@ elementos.tabelaDispensacoes.addEventListener("click", (event) => {
 });
 
 
-// ---------- 15) Inicialização da página ----------
+// ---------- 15) Indicadores (KPIs) ----------
+
+// Cartões do topo da página.
+// Os três primeiros indicadores consideram apenas o MÊS ATUAL e
+// não mudam com a pesquisa/filtros (o rótulo diz "no mês").
+
+const kpiTotal = document.querySelector<HTMLElement>("#total-dispensacoes");
+const kpiValor = document.querySelector<HTMLElement>("#valor-movimentado");
+const kpiMedia = document.querySelector<HTMLElement>("#media-dispensacao");
+const kpiSetor = document.querySelector<HTMLElement>("#setor-maior-saida");
+
+interface ResumoDispensacoes {
+    total: number;
+    valorTotal: number;
+    media: number;
+    setorMaiorSaida: string;
+}
+
+// Calcula os indicadores de uma lista de dispensações.
+// Também é usada no relatório exportado (aí, só com os registros filtrados).
+function calcularResumo(registros: Dispensacao[]): ResumoDispensacoes {
+
+    const total = registros.length;
+    const valorTotal = registros.reduce((soma, r) => soma + r.valorTotal, 0);
+
+    // Soma o valor movimentado por setor (ignora registros sem setor "—")
+    const valorPorSetor = new Map<string, number>();
+
+    registros.forEach((r) => {
+        if (r.setor === "—") return;
+        valorPorSetor.set(r.setor, (valorPorSetor.get(r.setor) ?? 0) + r.valorTotal);
+    });
+
+    let setorMaiorSaida = "---";
+    let maiorValor = -1;
+
+    valorPorSetor.forEach((valor, setor) => {
+        if (valor > maiorValor) {
+            maiorValor = valor;
+            setorMaiorSaida = setor;
+        }
+    });
+
+    return {
+        total,
+        valorTotal,
+        media: total > 0 ? valorTotal / total : 0,
+        setorMaiorSaida
+    };
+}
+
+// "2026-12" (ano e mês de hoje, no mesmo formato de dataHora)
+function chaveDoMesAtual(): string {
+    const hoje = new Date();
+    return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+}
+
+// Escreve os indicadores do mês atual nos cartões
+function atualizarKpis(registros: Dispensacao[]): void {
+
+    const mes = chaveDoMesAtual();
+    const doMes = registros.filter((r) => r.dataHora.slice(0, 7) === mes);
+    const resumo = calcularResumo(doMes);
+
+    if (kpiTotal) kpiTotal.textContent = resumo.total.toLocaleString("pt-BR");
+    if (kpiValor) kpiValor.textContent = formatarMoeda(resumo.valorTotal);
+    if (kpiMedia) kpiMedia.textContent = formatarMoeda(resumo.media);
+    if (kpiSetor) kpiSetor.textContent = resumo.setorMaiorSaida;
+}
+
+// Quando o histórico não pôde ser carregado
+function mostrarKpisIndisponiveis(): void {
+    [kpiTotal, kpiValor, kpiMedia, kpiSetor].forEach((kpi) => {
+        if (kpi) kpi.textContent = "—";
+    });
+}
+
+
+// ---------- 16) Exportação do relatório (Excel e PDF) ----------
+
+// O relatório contém os registros que estão VISÍVEIS na tabela,
+// ou seja, respeita a pesquisa, os filtros e a ordenação atuais.
+//
+// As bibliotecas são carregadas só quando o usuário escolhe o formato
+// (não pesam no carregamento da página):
+//   - SheetJS (xlsx)            -> arquivo Excel
+//   - jsPDF + jsPDF-AutoTable   -> arquivo PDF
+
+const btnExportar = document.querySelector<HTMLButtonElement>("#btn-exportar");
+
+type FormatoExportacao = "xlsx" | "pdf";
+
+const CDN_XLSX: string = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm";
+const CDN_JSPDF: string = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm";
+const CDN_AUTOTABLE: string = "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/+esm";
+
+const FORMATO_MOEDA_EXCEL: string = '"R$" #,##0.00';
+
+// Importa uma biblioteca (módulo ES) a partir de uma URL
+async function carregarBiblioteca(url: string): Promise<any> {
+    return import(url);
+}
+
+// Registros que aparecem na tabela agora, na ordem em que aparecem
+function obterRegistrosVisiveis(): Dispensacao[] {
+
+    const porId = new Map<string, Dispensacao>(
+        dispensacoesCarregadas.map((r) => [String(r.id), r])
+    );
+
+    return Array.from(elementos.tabelaDispensacoes.rows)
+        .filter((linha) => !linha.hidden)
+        .map((linha) => porId.get(linha.dataset.id ?? ""))
+        .filter((r): r is Dispensacao => r !== undefined);
+}
+
+// "2026-12-04" -> "04/12/2026"
+function dataIsoParaBr(dataIso: string): string {
+    return dataIso.split("-").reverse().join("/");
+}
+
+// Descreve a pesquisa e os filtros ativos (vai no cabeçalho do relatório)
+function obterFiltrosAtivos(): string[] {
+
+    const filtros: string[] = [];
+
+    const pesquisa = elementos.campoBusca.value.trim();
+    if (pesquisa) filtros.push(`Pesquisa: "${pesquisa}"`);
+
+    if (elementos.dataEspecifica.value) {
+        filtros.push(`Data: ${dataIsoParaBr(elementos.dataEspecifica.value)}`);
+    }
+
+    if (elementos.dataInicial.value) {
+        filtros.push(`A partir de: ${dataIsoParaBr(elementos.dataInicial.value)}`);
+    }
+
+    if (elementos.dataFinal.value) {
+        filtros.push(`Até: ${dataIsoParaBr(elementos.dataFinal.value)}`);
+    }
+
+    if (elementos.filtroAcao.value) {
+        filtros.push(`Ação: ${elementos.filtroAcao.selectedOptions[0]?.text ?? elementos.filtroAcao.value}`);
+    }
+
+    if (elementos.filtroSetor.value) {
+        filtros.push(`Setor: ${elementos.filtroSetor.value}`);
+    }
+
+    if (elementos.filtroResponsavel.value) {
+        filtros.push(`Responsável: ${elementos.filtroResponsavel.value}`);
+    }
+
+    if (elementos.valorMinimo.value) {
+        filtros.push(`Valor mínimo: ${formatarMoeda(Number(elementos.valorMinimo.value))}`);
+    }
+
+    if (elementos.valorMaximo.value) {
+        filtros.push(`Valor máximo: ${formatarMoeda(Number(elementos.valorMaximo.value))}`);
+    }
+
+    return filtros;
+}
+
+// "Dipirona (10 un.); Soro (2 un.)"
+function itensEmTexto(registro: Dispensacao): string {
+    return registro.itens
+        .map((item) => `${item.nome} (${item.quantidade} un.)`)
+        .join("; ");
+}
+
+// "historico-dispensacoes-2026-12-06.xlsx"
+function nomeDoArquivo(extensao: string): string {
+    const hoje = new Date();
+    const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+    return `historico-dispensacoes-${dia}.${extensao}`;
+}
+
+// Baixa um arquivo gerado no navegador
+function baixarArquivo(conteudo: Blob, nome: string): void {
+    const url = URL.createObjectURL(conteudo);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = nome;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Aplica o formato "R$" às células de uma coluna do Excel
+function formatarColunaMoeda(
+    XLSX: any,
+    aba: any,
+    coluna: number,
+    primeiraLinha: number,
+    ultimaLinha: number
+): void {
+    for (let linha = primeiraLinha; linha <= ultimaLinha; linha++) {
+        const celula = aba[XLSX.utils.encode_cell({ r: linha, c: coluna })];
+        if (celula) celula.z = FORMATO_MOEDA_EXCEL;
+    }
+}
+
+// ----- Excel (.xlsx): 3 abas (Resumo, Dispensações, Itens) -----
+
+async function exportarExcel(registros: Dispensacao[]): Promise<void> {
+
+    const modulo = await carregarBiblioteca(CDN_XLSX);
+    const XLSX = modulo.default ?? modulo;
+
+    const resumo = calcularResumo(registros);
+    const filtros = obterFiltrosAtivos();
+
+    // Aba 1: Resumo
+    const abaResumo = XLSX.utils.aoa_to_sheet([
+        ["FarmaHosp - Histórico de dispensações"],
+        ["Gerado em", new Date().toLocaleString("pt-BR")],
+        ["Filtros aplicados", filtros.length > 0 ? filtros.join(" | ") : "Nenhum"],
+        [],
+        ["Indicador", "Valor"],
+        ["Dispensações", resumo.total],
+        ["Valor movimentado", resumo.valorTotal],
+        ["Média por dispensação", resumo.media],
+        ["Setor com maior saída", resumo.setorMaiorSaida]
+    ]);
+    formatarColunaMoeda(XLSX, abaResumo, 1, 6, 7);
+    abaResumo["!cols"] = [{ wch: 24 }, { wch: 60 }];
+
+    // Aba 2: uma linha por dispensação
+    const linhasDispensacoes: (string | number)[][] = [
+        [
+            "Registro", "Setor", "Leito", "Paciente", "Prescrição",
+            "Itens", "Valor total", "Data e hora", "Responsável", "Matrícula"
+        ],
+        ...registros.map((r) => [
+            codigoDaDispensacao(r),
+            r.setor,
+            r.leito,
+            r.paciente,
+            r.prescricaoId,
+            itensEmTexto(r),
+            r.valorTotal,
+            formatarData(r.dataHora),
+            r.responsavel,
+            r.matricula
+        ]),
+        ["Total", "", "", "", "", "", resumo.valorTotal, "", "", ""]
+    ];
+    const abaDispensacoes = XLSX.utils.aoa_to_sheet(linhasDispensacoes);
+    formatarColunaMoeda(XLSX, abaDispensacoes, 6, 1, linhasDispensacoes.length - 1);
+    abaDispensacoes["!cols"] = [
+        { wch: 15 }, { wch: 18 }, { wch: 10 }, { wch: 24 }, { wch: 11 },
+        { wch: 60 }, { wch: 14 }, { wch: 18 }, { wch: 24 }, { wch: 12 }
+    ];
+
+    // Aba 3: uma linha por medicamento dispensado
+    const linhasItens: (string | number)[][] = [
+        [
+            "Registro", "Data e hora", "Setor", "Paciente",
+            "Medicamento", "Quantidade", "Preço unitário", "Subtotal"
+        ]
+    ];
+
+    registros.forEach((r) => {
+        r.itens.forEach((item) => {
+            linhasItens.push([
+                codigoDaDispensacao(r),
+                formatarData(r.dataHora),
+                r.setor,
+                r.paciente,
+                item.nome,
+                item.quantidade,
+                item.precoUnitario,
+                item.quantidade * item.precoUnitario
+            ]);
+        });
+    });
+
+    const abaItens = XLSX.utils.aoa_to_sheet(linhasItens);
+    formatarColunaMoeda(XLSX, abaItens, 6, 1, linhasItens.length - 1);
+    formatarColunaMoeda(XLSX, abaItens, 7, 1, linhasItens.length - 1);
+    abaItens["!cols"] = [
+        { wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 24 },
+        { wch: 30 }, { wch: 12 }, { wch: 15 }, { wch: 15 }
+    ];
+
+    const planilha = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(planilha, abaResumo, "Resumo");
+    XLSX.utils.book_append_sheet(planilha, abaDispensacoes, "Dispensações");
+    XLSX.utils.book_append_sheet(planilha, abaItens, "Itens");
+
+    const bytes = XLSX.write(planilha, { bookType: "xlsx", type: "array" });
+
+    baixarArquivo(
+        new Blob([bytes], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        }),
+        nomeDoArquivo("xlsx")
+    );
+}
+
+// ----- PDF: relatório em A4 paisagem -----
+
+async function exportarPdf(registros: Dispensacao[]): Promise<void> {
+
+    const [moduloPdf, moduloTabela] = await Promise.all([
+        carregarBiblioteca(CDN_JSPDF),
+        carregarBiblioteca(CDN_AUTOTABLE)
+    ]);
+
+    const JsPDF = moduloPdf.jsPDF ?? moduloPdf.default?.jsPDF ?? moduloPdf.default;
+    const autoTable = moduloTabela.default ?? moduloTabela.autoTable;
+
+    const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const larguraPagina: number = doc.internal.pageSize.getWidth();
+    const alturaPagina: number = doc.internal.pageSize.getHeight();
+    const margem = 14;
+
+    // A fonte padrão do PDF não tem o travessão "—"
+    const limpar = (texto: string): string => texto.replace(/—/g, "-");
+
+    const resumo = calcularResumo(registros);
+    const filtros = obterFiltrosAtivos();
+
+    // Cabeçalho do relatório
+    doc.setFontSize(16);
+    doc.text("FarmaHosp - Histórico de dispensações", margem, 16);
+
+    doc.setFontSize(9);
+    doc.text(`Gerado em ${new Date().toLocaleString("pt-BR")}`, margem, 22);
+
+    const textoFiltros: string[] = doc.splitTextToSize(
+        `Filtros aplicados: ${filtros.length > 0 ? filtros.join(" | ") : "nenhum"}`,
+        larguraPagina - margem * 2
+    );
+    doc.text(textoFiltros, margem, 27);
+
+    let y = 27 + textoFiltros.length * 4.5;
+
+    doc.setFontSize(10);
+    doc.text(
+        limpar(
+            `Dispensações: ${resumo.total}   |   Valor movimentado: ${formatarMoeda(resumo.valorTotal)}   |   ` +
+            `Média: ${formatarMoeda(resumo.media)}   |   Setor com maior saída: ${resumo.setorMaiorSaida}`
+        ),
+        margem,
+        y + 2
+    );
+
+    y += 7;
+
+    // Tabela
+    autoTable(doc, {
+        startY: y,
+        margin: { left: margem, right: margem, bottom: 14 },
+        head: [["Registro", "Setor / leito", "Paciente", "Itens", "Valor total", "Data e hora", "Responsável"]],
+        body: registros.map((r) => [
+            codigoDaDispensacao(r),
+            limpar(`${r.setor} / ${r.leito}`),
+            limpar(r.paciente),
+            limpar(itensEmTexto(r)),
+            formatarMoeda(r.valorTotal),
+            limpar(formatarData(r.dataHora)),
+            limpar(`${r.responsavel} (${r.matricula})`)
+        ]),
+        foot: [[
+            { content: "Total", colSpan: 4, styles: { halign: "right" } },
+            formatarMoeda(resumo.valorTotal),
+            { content: "", colSpan: 2 }
+        ]],
+        styles: { fontSize: 8, cellPadding: 2, valign: "top" },
+        headStyles: { fillColor: [30, 64, 115], textColor: 255 },
+        footStyles: { fillColor: [235, 238, 243], textColor: 20, fontStyle: "bold" },
+        columnStyles: {
+            3: { cellWidth: 75 },
+            4: { halign: "right", cellWidth: 26 }
+        }
+    });
+
+    // Numeração das páginas
+    const totalPaginas: number = doc.getNumberOfPages();
+
+    doc.setFontSize(8);
+
+    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
+        doc.setPage(pagina);
+        doc.text(
+            `Página ${pagina} de ${totalPaginas}`,
+            larguraPagina - margem,
+            alturaPagina - 7,
+            { align: "right" }
+        );
+    }
+
+    doc.save(nomeDoArquivo("pdf"));
+}
+
+// ----- Janela para escolher o formato -----
+
+// Janela criada pelo próprio código (não depende do HTML)
+const janelaExportar = document.createElement("dialog");
+janelaExportar.style.padding = "1.25rem";
+janelaExportar.style.maxWidth = "min(420px, 92vw)";
+document.body.appendChild(janelaExportar);
+
+janelaExportar.addEventListener("click", (event) => {
+    if (event.target === janelaExportar) janelaExportar.close();
+});
+
+function criarBotaoExportacao(texto: string): HTMLButtonElement {
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.textContent = texto;
+    return botao;
+}
+
+function abrirJanelaExportacao(): void {
+
+    const registros = obterRegistrosVisiveis();
+
+    if (registros.length === 0) {
+        alert("Não há registros para exportar com a pesquisa e os filtros atuais.");
+        return;
+    }
+
+    janelaExportar.innerHTML = "";
+
+    const titulo = document.createElement("h2");
+    titulo.textContent = "Exportar relatório";
+
+    const descricao = document.createElement("p");
+    descricao.textContent =
+        `${registros.length} ${registros.length === 1 ? "registro será incluído" : "registros serão incluídos"} ` +
+        "no relatório (de acordo com a pesquisa e os filtros atuais). Escolha o formato:";
+
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+
+    const acoes = document.createElement("div");
+    acoes.style.display = "flex";
+    acoes.style.flexWrap = "wrap";
+    acoes.style.gap = "0.5rem";
+
+    const botaoExcel = criarBotaoExportacao("Excel (.xlsx)");
+    const botaoPdf = criarBotaoExportacao("PDF");
+    const botaoCancelar = criarBotaoExportacao("Cancelar");
+
+    const gerar = async (formato: FormatoExportacao): Promise<void> => {
+
+        botaoExcel.disabled = true;
+        botaoPdf.disabled = true;
+        status.textContent = "Gerando relatório...";
+
+        try {
+            if (formato === "xlsx") {
+                await exportarExcel(registros);
+            } else {
+                await exportarPdf(registros);
+            }
+
+            janelaExportar.close();
+
+        } catch (erro) {
+            console.error(erro);
+            status.textContent =
+                "Não foi possível gerar o relatório. Verifique a conexão com a internet e tente novamente.";
+            botaoExcel.disabled = false;
+            botaoPdf.disabled = false;
+        }
+    };
+
+    botaoExcel.addEventListener("click", () => void gerar("xlsx"));
+    botaoPdf.addEventListener("click", () => void gerar("pdf"));
+    botaoCancelar.addEventListener("click", () => janelaExportar.close());
+
+    acoes.append(botaoExcel, botaoPdf, botaoCancelar);
+    janelaExportar.append(titulo, descricao, status, acoes);
+    janelaExportar.showModal();
+}
+
+btnExportar?.addEventListener("click", abrirJanelaExportacao);
+
+
+// ---------- 17) Inicialização da página ----------
 
 // Atualiza o contador ao carregar a página.
 atualizarContadorFiltros();
