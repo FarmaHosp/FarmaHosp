@@ -3,7 +3,7 @@
 // historico.ts - Página "Histórico de Dispensações" (FarmaHosp)
 // Responsável por: pesquisar registros, aplicar filtros avançados,
 // ordenar dispensações por data e valor e atualizar o contador
-// de filtros ativos.
+// de filtros ativos. Os registros vêm do back-end (GET /dispensacoes).
 // ============================================================
 // ---------- 1) Referências aos elementos HTML ----------
 // Modal de filtros
@@ -155,8 +155,8 @@ function ordenarRegistros() {
     // Compara os registros conforme o critério selecionado.
     registros.sort((a, b) => {
         // Obtém as datas armazenadas nos atributos data-*.
-        const dataA = a.dataset.data ?? "";
-        const dataB = b.dataset.data ?? "";
+        const dataA = a.dataset.dataHora ?? "";
+        const dataB = b.dataset.dataHora ?? "";
         // Converte os valores monetários para números.
         const valorA = converterValor(a.dataset.valor ?? "0");
         const valorB = converterValor(b.dataset.valor ?? "0");
@@ -215,8 +215,8 @@ function aplicarFiltros() {
     const registros = elementos.tabelaDispensacoes.rows;
     for (const registro of registros) {
         // Obtém as informações armazenadas na linha.
-        const texto = registro.textContent
-            ?.toLocaleLowerCase("pt-BR") ?? "";
+        const texto = `${registro.textContent ?? ""} ${registro.dataset.busca ?? ""}`
+            .toLocaleLowerCase("pt-BR");
         const data = registro.dataset.data ?? "";
         const acaoRegistro = registro.dataset.acao ?? "";
         const setorRegistro = registro.dataset.setor ?? "";
@@ -247,9 +247,10 @@ function aplicarFiltros() {
         // Oculta os registros que não correspondem aos filtros.
         registro.hidden = !correspondeTodosFiltros;
     }
-    // Atualiza a ordem dos registros e o contador de filtros.
+    // Atualiza a ordem dos registros, o contador de filtros e a quantidade exibida.
     ordenarRegistros();
     atualizarContadorFiltros();
+    atualizarQuantidadeVisivel();
 }
 // ---------- 9) Pesquisa em tempo real ----------
 // Aplica os filtros automaticamente enquanto o usuário digita.
@@ -328,91 +329,19 @@ elementos.btnLimparFiltros.addEventListener("click", () => {
     // Reaplica os critérios sem os filtros anteriores.
     aplicarFiltros();
 });
-// Dados fictícios para preencher a tabela
-const dispensacoes = [
-    {
-        id: "DSP-2026-001",
-        setor: "UTI Adulto",
-        leito: "Leito 04",
-        itens: ["Dipirona 500mg", "Omeprazol 20mg", "Soro fisiológico 0,9%"],
-        valorTotal: 185.50,
-        data: "2026-12-04T09:35:00",
-        responsavel: "Ana Oliveira",
-        acao: "dispensacao"
-    },
-    {
-        id: "DSP-2026-002",
-        setor: "Clínica Médica",
-        leito: "Leito 12",
-        itens: ["Paracetamol 750mg", "Amoxicilina 500mg"],
-        valorTotal: 92.80,
-        data: "2026-12-04T08:50:00",
-        responsavel: "Carlos Mendes",
-        acao: "dispensacao"
-    },
-    {
-        id: "DSP-2026-003",
-        setor: "Pediatria",
-        leito: "Leito 07",
-        itens: ["Dipirona gotas", "Soro fisiológico 0,9%"],
-        valorTotal: 64.90,
-        data: "2026-12-03T16:20:00",
-        responsavel: "Mariana Costa",
-        acao: "dispensacao"
-    },
-    {
-        id: "DSP-2026-004",
-        setor: "UTI Adulto",
-        leito: "Leito 02",
-        itens: ["Ceftriaxona 1g", "Omeprazol 20mg", "Losartana 50mg"],
-        valorTotal: 248.75,
-        data: "2026-12-03T14:10:00",
-        responsavel: "Ana Oliveira",
-        acao: "dispensacao"
-    },
-    {
-        id: "DSP-2026-005",
-        setor: "Clínica Médica",
-        leito: "Leito 09",
-        itens: ["Metformina 850mg", "Losartana 50mg"],
-        valorTotal: 76.40,
-        data: "2026-12-03T11:45:00",
-        responsavel: "Pedro Santos",
-        acao: "dispensacao"
-    },
-    {
-        id: "DSP-2026-006",
-        setor: "Pediatria",
-        leito: "Leito 03",
-        itens: ["Amoxicilina suspensão", "Paracetamol gotas"],
-        valorTotal: 113.20,
-        data: "2026-12-02T10:15:00",
-        responsavel: "Mariana Costa",
-        acao: "dispensacao"
-    },
-    {
-        id: "DSP-2026-007",
-        setor: "UTI Adulto",
-        leito: "Leito 06",
-        itens: ["Soro fisiológico 0,9%", "Dipirona 500mg"],
-        valorTotal: 145.00,
-        data: "2026-12-02T08:30:00",
-        responsavel: "Carlos Mendes",
-        acao: "dispensacao"
-    },
-    {
-        id: "DSP-2026-008",
-        setor: "Clínica Médica",
-        leito: "Leito 15",
-        itens: ["Omeprazol 20mg", "Metformina 850mg"],
-        valorTotal: 58.90,
-        data: "2026-12-01T15:40:00",
-        responsavel: "Pedro Santos",
-        acao: "dispensacao"
-    }
-];
+// ---------- 13) Dados do back-end (GET /dispensacoes) ----------
+const HIST_API_BASE = "https://farmahosp-bh74.onrender.com";
+// Nomes dos setores enviados pelo back-end (enum SetorEnfermaria)
+const HIST_NOMES_SETOR = {
+    UTI_ADULTO: "UTI Adulto",
+    CLINICA_MEDICA: "Clínica Médica",
+    EMFERMARIA: "Enfermaria",
+    ENFERMARIA: "Enfermaria"
+};
 const tabela = document.querySelector("#tabela-dispensacoes");
 const quantidadeRegistros = document.querySelector("#quantidade-registros");
+// Lista usada pelo botão "Visualizar"
+let dispensacoesCarregadas = [];
 // Formata os valores para Real brasileiro
 function formatarMoeda(valor) {
     return valor.toLocaleString("pt-BR", {
@@ -420,9 +349,12 @@ function formatarMoeda(valor) {
         currency: "BRL"
     });
 }
-// Formata a data e o horário
+// Formata a data e o horário ("2026-12-04T09:35:00" -> "04/12/2026 09:35")
 function formatarData(data) {
-    return new Date(data).toLocaleString("pt-BR", {
+    const data_ = new Date(data);
+    if (Number.isNaN(data_.getTime()))
+        return "—";
+    return data_.toLocaleString("pt-BR", {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
@@ -430,58 +362,229 @@ function formatarData(data) {
         minute: "2-digit"
     });
 }
+// "04/12/2026, 09:35:00" (formato do back-end) -> "2026-12-04T09:35:00"
+function converterDataDoBackend(texto) {
+    const partes = /^(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2}):(\d{2}):(\d{2})$/.exec(texto.trim());
+    if (!partes)
+        return "";
+    const [, dia, mes, ano, hora, minuto, segundo] = partes;
+    return `${ano}-${mes}-${dia}T${hora}:${minuto}:${segundo}`;
+}
+// Junta as linhas do back-end (uma por item) em uma dispensação cada
+function agruparDispensacoes(linhas, prescricoes) {
+    const porId = new Map();
+    linhas.forEach((linha) => {
+        let dispensacao = porId.get(linha.dispensacao_id);
+        if (!dispensacao) {
+            const prescricao = prescricoes.get(Number(linha.prescricao_id));
+            dispensacao = {
+                id: Number(linha.dispensacao_id),
+                prescricaoId: Number(linha.prescricao_id),
+                setor: prescricao?.setor ?? "—",
+                leito: `Leito ${String(linha.leito_id).padStart(2, "0")}`,
+                paciente: prescricao?.paciente ?? "—",
+                itens: [],
+                valorTotal: Number(linha.valor_total) || 0,
+                dataHora: converterDataDoBackend(String(linha.data_hora ?? "")),
+                responsavel: linha.funcionario_nome,
+                matricula: linha.funcionario_matricula,
+                acao: "dispensacao"
+            };
+            porId.set(linha.dispensacao_id, dispensacao);
+        }
+        dispensacao.itens.push({
+            nome: linha.medicamento_nome,
+            quantidade: Number(linha.quantidade) || 0,
+            precoUnitario: Number(linha.preco_unitario) || 0
+        });
+    });
+    // O back-end já envia do mais recente para o mais antigo
+    return Array.from(porId.values());
+}
+// Cria uma célula de tabela com texto (textContent: nada do back-end é interpretado como HTML)
+function criarCelula(texto, pequeno, forte = false) {
+    const td = document.createElement("td");
+    if (forte) {
+        const strong = document.createElement("strong");
+        strong.textContent = texto;
+        td.appendChild(strong);
+    }
+    else {
+        td.append(texto);
+    }
+    if (pequeno) {
+        const small = document.createElement("small");
+        small.textContent = pequeno;
+        td.appendChild(small);
+    }
+    return td;
+}
+// Código exibido da dispensação: "DSP-2026-001"
+function codigoDaDispensacao(registro) {
+    const ano = registro.dataHora.slice(0, 4) || "----";
+    return `DSP-${ano}-${String(registro.id).padStart(3, "0")}`;
+}
 // Insere os registros na tabela
 function renderizarTabela(registros) {
     if (!tabela || !quantidadeRegistros)
         return;
     tabela.innerHTML = "";
-    quantidadeRegistros.textContent =
-        `${registros.length} registros encontrados`;
     registros.forEach((registro) => {
         const linha = document.createElement("tr");
-        linha.innerHTML = `
-            <td>
-                <strong>${registro.id}</strong>
-            </td>
-
-            <td>
-                ${registro.setor}
-                <small>${registro.leito}</small>
-            </td>
-
-            <td>
-                ${registro.itens.length} itens
-            </td>
-
-            <td>
-                <strong>${formatarMoeda(registro.valorTotal)}</strong>
-            </td>
-
-            <td>
-                ${formatarData(registro.data)}
-            </td>
-
-            <td>
-                ${registro.responsavel}
-            </td>
-
-            <td>
-                <button
-                    type="button"
-                    class="btn-detalhes"
-                    data-id="${registro.id}"
-                >
-                    Visualizar
-                </button>
-            </td>
-        `;
+        // Dados lidos pelos filtros, pela ordenação e pela pesquisa
+        linha.dataset.data = registro.dataHora.slice(0, 10);
+        linha.dataset.dataHora = registro.dataHora;
+        linha.dataset.acao = registro.acao;
+        linha.dataset.setor = registro.setor;
+        linha.dataset.responsavel = registro.responsavel;
+        linha.dataset.valor = formatarMoeda(registro.valorTotal);
+        linha.dataset.busca = [
+            registro.paciente,
+            registro.matricula,
+            `prescrição ${registro.prescricaoId}`,
+            ...registro.itens.map((item) => item.nome)
+        ].join(" ");
+        const quantidadeItens = new Set(registro.itens.map((item) => item.nome.trim().toLowerCase())).size;
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "btn-detalhes";
+        botao.dataset.id = String(registro.id);
+        botao.textContent = "Visualizar";
+        const celulaBotao = document.createElement("td");
+        celulaBotao.appendChild(botao);
+        linha.append(criarCelula(codigoDaDispensacao(registro), undefined, true), criarCelula(registro.setor, registro.leito), criarCelula(`${quantidadeItens} ${quantidadeItens === 1 ? "item" : "itens"}`), criarCelula(formatarMoeda(registro.valorTotal), undefined, true), criarCelula(formatarData(registro.dataHora)), criarCelula(registro.responsavel, registro.matricula), celulaBotao);
         tabela.appendChild(linha);
     });
 }
-// Inicializa a tabela
-renderizarTabela(dispensacoes);
-// ---------- 13) Inicialização da página ----------
+// Mostra quantos registros estão visíveis (depois da pesquisa e dos filtros)
+function atualizarQuantidadeVisivel() {
+    if (!tabela || !quantidadeRegistros)
+        return;
+    const visiveis = Array.from(tabela.rows).filter((linha) => !linha.hidden).length;
+    quantidadeRegistros.textContent =
+        `${visiveis} ${visiveis === 1 ? "registro encontrado" : "registros encontrados"}`;
+}
+// Troca as opções de um filtro (mantém a primeira, "Todos") pelas que existem nos dados do back-end
+function preencherFiltro(select, opcoes) {
+    const valorAtual = select.value;
+    while (select.options.length > 1) {
+        select.remove(1);
+    }
+    opcoes.forEach((opcao) => {
+        select.add(new Option(opcao.texto, opcao.valor));
+    });
+    // Mantém a seleção se ela ainda existe
+    select.value = opcoes.some((opcao) => opcao.valor === valorAtual) ? valorAtual : "";
+}
+// Preenche os filtros "Ação", "Setor" e "Responsável" com o que realmente existe no histórico
+function preencherFiltrosComDados(registros) {
+    preencherFiltro(elementos.filtroAcao, [{ valor: "dispensacao", texto: "Dispensação" }]);
+    const setores = Array.from(new Set(registros.map((r) => r.setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    preencherFiltro(elementos.filtroSetor, setores.map((setor) => ({ valor: setor, texto: setor })));
+    const responsaveis = Array.from(new Set(registros.map((r) => r.responsavel))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    preencherFiltro(elementos.filtroResponsavel, responsaveis.map((nome) => ({ valor: nome, texto: nome })));
+}
+// Busca no back-end: histórico de dispensações + prescrições (para saber setor e paciente)
+async function carregarHistorico() {
+    if (!tabela || !quantidadeRegistros)
+        return;
+    try {
+        const [respostaHistorico, respostaPrescricoes] = await Promise.all([
+            fetch(`${HIST_API_BASE}/dispensacoes`),
+            fetch(`${HIST_API_BASE}/prescricoes`)
+        ]);
+        if (!respostaHistorico.ok) {
+            throw new Error(`Falha ao listar dispensações (status ${respostaHistorico.status}).`);
+        }
+        const linhas = (await respostaHistorico.json());
+        // Se a lista de prescrições falhar, o histórico aparece mesmo assim (setor e paciente ficam como "—")
+        const prescricoes = new Map();
+        if (respostaPrescricoes.ok) {
+            const lista = (await respostaPrescricoes.json());
+            lista.forEach((p) => {
+                const codigoSetor = String(p.setor ?? "").trim().toUpperCase();
+                prescricoes.set(Number(p.id), {
+                    setor: HIST_NOMES_SETOR[codigoSetor] ?? (codigoSetor || "—"),
+                    paciente: String(p.paciente ?? "").trim() || "—"
+                });
+            });
+        }
+        dispensacoesCarregadas = agruparDispensacoes(Array.isArray(linhas) ? linhas : [], prescricoes);
+        renderizarTabela(dispensacoesCarregadas);
+        preencherFiltrosComDados(dispensacoesCarregadas);
+        // Reaplica pesquisa, filtros e ordenação escolhidos pelo usuário
+        aplicarFiltros();
+    }
+    catch (erro) {
+        console.error(erro);
+        tabela.innerHTML = "";
+        quantidadeRegistros.textContent =
+            "Não foi possível carregar o histórico. Verifique a conexão e recarregue a página.";
+    }
+}
+// ---------- 14) Botão "Visualizar": detalhes da dispensação ----------
+// Janela criada pelo próprio código (não depende do HTML)
+const janelaDetalhes = document.createElement("dialog");
+janelaDetalhes.style.padding = "1.25rem";
+janelaDetalhes.style.maxWidth = "min(640px, 92vw)";
+document.body.appendChild(janelaDetalhes);
+janelaDetalhes.addEventListener("click", (event) => {
+    if (event.target === janelaDetalhes)
+        janelaDetalhes.close();
+});
+function mostrarDetalhes(registro) {
+    janelaDetalhes.innerHTML = "";
+    const titulo = document.createElement("h2");
+    titulo.textContent = `Dispensação ${codigoDaDispensacao(registro)}`;
+    const resumo = document.createElement("p");
+    resumo.textContent =
+        `${registro.setor} · ${registro.leito} · Paciente: ${registro.paciente} · ` +
+            `${formatarData(registro.dataHora)} · Responsável: ${registro.responsavel} (${registro.matricula}) · ` +
+            `Prescrição nº ${registro.prescricaoId}`;
+    const tabelaItens = document.createElement("table");
+    tabelaItens.style.width = "100%";
+    const cabecalho = tabelaItens.createTHead().insertRow();
+    ["Medicamento", "Qtd.", "Preço unit.", "Subtotal"].forEach((rotulo) => {
+        const th = document.createElement("th");
+        th.textContent = rotulo;
+        th.style.textAlign = "left";
+        cabecalho.appendChild(th);
+    });
+    const corpo = tabelaItens.createTBody();
+    registro.itens.forEach((item) => {
+        const linha = corpo.insertRow();
+        linha.insertCell().textContent = item.nome;
+        linha.insertCell().textContent = String(item.quantidade);
+        linha.insertCell().textContent = formatarMoeda(item.precoUnitario);
+        linha.insertCell().textContent = formatarMoeda(item.quantidade * item.precoUnitario);
+    });
+    const total = document.createElement("p");
+    const forte = document.createElement("strong");
+    forte.textContent = `Total: ${formatarMoeda(registro.valorTotal)}`;
+    total.appendChild(forte);
+    const fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.textContent = "Fechar";
+    fechar.addEventListener("click", () => janelaDetalhes.close());
+    janelaDetalhes.append(titulo, resumo, tabelaItens, total, fechar);
+    janelaDetalhes.showModal();
+}
+elementos.tabelaDispensacoes.addEventListener("click", (event) => {
+    const botao = event.target.closest(".btn-detalhes");
+    if (!botao)
+        return;
+    const registro = dispensacoesCarregadas.find((r) => String(r.id) === botao.dataset.id);
+    if (registro)
+        mostrarDetalhes(registro);
+});
+// ---------- 15) Inicialização da página ----------
 // Atualiza o contador ao carregar a página.
 atualizarContadorFiltros();
-// Aplica a ordenação inicial dos registros.
-ordenarRegistros();
+// Carrega o histórico do back-end.
+quantidadeRegistros && (quantidadeRegistros.textContent = "Carregando histórico... (o servidor pode levar alguns segundos para acordar)");
+void carregarHistorico();
+// Ao voltar para esta aba, busca o que foi dispensado enquanto ela estava em segundo plano.
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible")
+        void carregarHistorico();
+});

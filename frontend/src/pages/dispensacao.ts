@@ -1,24 +1,23 @@
 // ============================================================
 // dispensacao.ts - Página "Dispensação de Fármacos" (FarmaHosp)
 // Fluxo:
-//   1) Ao abrir, mostra as PRESCRIÇÕES recebidas na fila (a mais antiga primeiro).
-//      Se algum medicamento da prescrição estiver em falta (ou só tiver lotes vencidos),
-//      o card fica amarelo com um ícone de alerta no canto superior direito.
-//   2) Ao clicar numa prescrição, abre a tela de dispensação com setor, leito, paciente
-//      e medicamentos EXATAMENTE como vieram da prescrição recebida (nada pode ser alterado).
-//      A lista "Medicamentos Disponíveis" serve só para consulta do estoque.
-//   3) Check-in -> associa ao usuário logado -> registra a dispensação -> a prescrição sai da fila.
+//   1) Ao abrir, mostra as PRESCRIÇÕES a atender (a mais antiga primeiro). Se algum medicamento
+//      não tiver estoque válido suficiente, o card fica amarelo com um ícone de alerta.
+//   2) Ao clicar numa prescrição, abre a tela de dispensação com setor, leito, paciente e medicamentos
+//      EXATAMENTE como vieram do back-end (nada pode ser alterado). A tela mostra uma PRÉVIA de quais lotes
+//      o back-end vai usar (o lote que vence primeiro sai primeiro). Quem decide de verdade é o back-end.
+//   3) Check-in -> associa ao usuário logado -> POST /dispensacoes { funcionario_id, prescricao_id }.
+//      O back-end escolhe os lotes, baixa o estoque, grava o histórico e atualiza o status da prescrição.
 // ============================================================
 
 // As prescrições vêm do módulo compartilhado (o mesmo usado pela página Início)
 import {
-  CHAVE_PRESCRICOES,
   buscarPrescricoes,
+  chaveDoBackend,
   ordenarPorPrioridade,
-  removerPrescricao,
   tempoRelativo,
+  type ItemPrescricao,
   type Prescricao,
-  type Setor,
 } from "./prescricoes.js";
 
 // Endereços da API (back-end)
@@ -26,85 +25,36 @@ const API_BASE: string = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS: string = `${API_BASE}/medicamentos`;
 const API_DISPENSACOES: string = `${API_BASE}/dispensacoes`;
 
-// Chave local para espelhar as dispensações registradas com o usuário logado
-const CHAVE_HISTORICO_DISPENSACOES: string = "farmahosp_historico_dispensacoes";
-
-// ============================================================================
-// [BLOCO DE TESTE — USUÁRIO LOGADO SIMULADO]
-// ----------------------------------------------------------------------------
-// Para testar a associação da dispensação ao usuário logado e o envio para o
-// histórico antes de conectar ao login real (meulogin.ts / auth):
-//   - Mude `USAR_USUARIO_TESTE` para `false` quando quiser usar o login real.
-//   - Altere os dados de `USUARIO_LOGADO_TESTE` se quiser simular outro operador.
-// ============================================================================
+// Usuário logado (guardado pelo login: resposta do back-end POST /funcionarios/login)
 interface UsuarioLogado {
   funcionario_id: number;
   nome: string;
   matricula: string;
-  email: string;
-  status: string;
 }
 
-const USAR_USUARIO_TESTE: boolean = true;
-
-const USUARIO_LOGADO_TESTE: UsuarioLogado = {
-  funcionario_id: 2,
-  nome: "Carlos Eduardo Mendes",
-  matricula: "FARM002",
-  email: "carlos.mendes@farmahosp.com.br",
-  status: "Ativo",
-};
-
+// Lê o usuário da sessão. Aceita o formato do login do back-end ({ funcionario: { id, nome, matricula } })
+// e também o formato direto ({ funcionario_id | id, nome, matricula }).
 function obterUsuarioLogado(): UsuarioLogado | null {
-  if (USAR_USUARIO_TESTE) {
-    return { ...USUARIO_LOGADO_TESTE };
-  }
-
-  // TODO: Substituir pela leitura real da sessão quando integrar o login definitivo
   const bruto =
     window.localStorage.getItem("farmahosp_usuario_logado") ??
     window.sessionStorage.getItem("farmahosp_usuario_logado");
   if (!bruto) return null;
 
   try {
-    const parsed = JSON.parse(bruto) as Record<string, unknown>;
-    const idBruto = parsed.funcionario_id ?? parsed.id;
-    const funcionarioId = Number(idBruto);
-    const nome = String(parsed.nome ?? "").trim();
-    const matricula = String(parsed.matricula ?? "").trim();
-
-    if (!Number.isInteger(funcionarioId) || funcionarioId <= 0 || !nome || !matricula) {
-      return null;
-    }
-
-    return {
-      funcionario_id: funcionarioId,
-      nome,
-      matricula,
-      email: String(parsed.email ?? "").trim(),
-      status: String(parsed.status ?? "Ativo").trim() || "Ativo",
-    };
+    const lido = JSON.parse(bruto) as Record<string, unknown>;
+    const dados = (typeof lido.funcionario === "object" && lido.funcionario !== null ? lido.funcionario : lido) as Record<string, unknown>;
+    const funcionarioId = Number(dados.funcionario_id ?? dados.id);
+    const nome = String(dados.nome ?? "").trim();
+    const matricula = String(dados.matricula ?? "").trim();
+    if (!Number.isInteger(funcionarioId) || funcionarioId <= 0 || !nome || !matricula) return null;
+    return { funcionario_id: funcionarioId, nome, matricula };
   } catch {
     return null;
   }
 }
-// ============================================================================
-// [FIM DO BLOCO DE TESTE — USUÁRIO LOGADO SIMULADO]
-// ============================================================================
 
 // Quantos dias antes do vencimento o lote recebe o selo "Vence em breve"
 const DIAS_ALERTA: number = 30;
-
-// Limites do campo "Leito" (iguais aos do dispensacao.html)
-const LEITO_MIN: number = 1;
-const LEITO_MAX: number = 5;
-
-// Setores aceitos, indexados direto pelo setor da prescrição ("UTI" / "Enfermaria").
-// O prefixo forma o leito (ex.: UTI-03)
-const SETORES: Record<Setor, { nome: string; prefixo: string }> = {
-  Enfermaria: { nome: "Enfermaria", prefixo: "ENF" },
-  UTI: { nome: "UTI", prefixo: "UTI" },
-};
 
 // Situação possível de um lote (os nomes são as classes do CSS)
 type Situacao = "ok" | "alerta" | "vencido";
@@ -132,12 +82,14 @@ interface Medicamento {
   validade: string;
   preco: number;
   estoque: number;
+  nomeBruto: string; // nome como está no back-end (é por ele que o back-end acha os lotes)
 }
 
-// Uma linha da prescrição. Todas vêm da prescrição recebida e a quantidade não pode ser alterada
-interface ItemCarrinho {
-  medicamentoId: number;
-  quantidade: number;
+// O que o back-end vai fazer com UM item da prescrição (prévia)
+interface ItemPlano {
+  item: ItemPrescricao;
+  retiradas: { medicamento: Medicamento; quantidade: number }[]; // lotes que serão usados, na ordem
+  faltando: number; // quanto NÃO poderá ser dispensado agora (sem estoque válido suficiente)
 }
 
 // Linha já validada, usada no check-in e no envio
@@ -155,27 +107,8 @@ interface ResumoCheckin {
   paciente: string;
   total: number;
   usuario: UsuarioLogado;
-}
-
-// Registro salvo no histórico local para rastrear o responsável da dispensação
-interface RegistroHistoricoDispensacao {
-  id: string;
-  registradoEm: string;
-  prescricaoId: number | null;
-  setor: string;
-  leito: string;
-  paciente: string;
-  valor_total: number;
-  usuario: UsuarioLogado;
-  itens: Array<{
-    medicamento_id: number;
-    nome: string;
-    lote: string;
-    validade: string;
-    quantidade: number;
-    preco_unitario: number;
-    subtotal: number;
-  }>;
+  prescricaoId: number;
+  temFalta: boolean;
 }
 
 // ---------- Funções de apoio ----------
@@ -228,39 +161,6 @@ function calcularSituacao(dataISO: string): Situacao {
 // Multiplica preço por quantidade em centavos (evita erros de ponto flutuante)
 function calcularSubtotal(preco: number, quantidade: number): number {
   return (Math.round(preco * 100) * quantidade) / 100;
-}
-
-// Grava o registro da dispensação associado ao usuário logado no histórico local
-function registrarNoHistorico(resumo: ResumoCheckin, prescricaoId: number | null): void {
-  const novoRegistro: RegistroHistoricoDispensacao = {
-    id: `disp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    registradoEm: new Date().toISOString(),
-    prescricaoId,
-    setor: resumo.setor,
-    leito: resumo.leito,
-    paciente: resumo.paciente,
-    valor_total: resumo.total,
-    usuario: resumo.usuario,
-    itens: resumo.linhas.map((l) => ({
-      medicamento_id: l.medicamento.id,
-      nome: l.medicamento.nome,
-      lote: l.medicamento.lote,
-      validade: l.medicamento.validade,
-      quantidade: l.quantidade,
-      preco_unitario: l.medicamento.preco,
-      subtotal: l.subtotal,
-    })),
-  };
-
-  try {
-    const bruto = window.localStorage.getItem(CHAVE_HISTORICO_DISPENSACOES);
-    const listaAtual = bruto ? (JSON.parse(bruto) as RegistroHistoricoDispensacao[]) : [];
-    const historico = Array.isArray(listaAtual) ? listaAtual : [];
-    historico.unshift(novoRegistro);
-    window.localStorage.setItem(CHAVE_HISTORICO_DISPENSACOES, JSON.stringify(historico));
-  } catch (erro) {
-    console.warn("Não foi possível salvar o registro no histórico local:", erro);
-  }
 }
 
 // ---------- Referências aos elementos da tela ----------
@@ -320,7 +220,7 @@ if (resumoCheckinDl) {
 // Medicamentos que podem ser dispensados (dentro da validade e com saldo)
 let disponiveis: Medicamento[] = [];
 
-// NOVO: vira true quando a lista de medicamentos chegou da API.
+// Vira true quando a lista de medicamentos chegou da API.
 // Enquanto for false, os cards não mostram alerta (senão todos pareceriam "em falta" durante o carregamento)
 let medicamentosCarregados: boolean = false;
 
@@ -328,8 +228,8 @@ let medicamentosCarregados: boolean = false;
 let prescricoes: Prescricao[] = [];
 let prescricaoAtual: Prescricao | null = null;
 
-// Itens da dispensação (sempre os medicamentos da prescrição aberta)
-let carrinho: ItemCarrinho[] = [];
+// Prévia da dispensação (sempre os itens da prescrição aberta)
+let plano: ItemPlano[] = [];
 
 // Dados congelados para o check-in aberto no momento
 let resumoAtual: ResumoCheckin | null = null;
@@ -367,19 +267,17 @@ function mostrarMensagem(texto: string, erro: boolean = false): void {
 // TELA 1 - PRESCRIÇÕES RECEBIDAS
 // ============================================================
 
-// NOVO: devolve os medicamentos da prescrição que NÃO têm nenhum lote válido (dentro da validade e com saldo).
-// Isso cobre tanto o medicamento em falta quanto o que só tem lotes vencidos.
-// A comparação de nomes é a mesma usada para montar a dispensação.
-function medicamentosSemEstoque(p: Prescricao): string[] {
-  return p.medicamentos.filter((nomePrescrito) => {
-    const chave = normalizar(nomePrescrito);
-    return !disponiveis.some((m) => normalizar(m.nome) === chave);
-  });
+// Devolve os itens da prescrição que NÃO terão estoque válido suficiente (sem lote, só vencidos ou saldo curto).
+// Usa a mesma regra do back-end (planejarItens).
+function itensSemEstoque(p: Prescricao): string[] {
+  return planejarItens(p)
+    .filter((i) => i.faltando > 0)
+    .map((i) => `${i.item.nome} (faltam ${i.faltando})`);
 }
 
-// NOVO: cria o ícone de alerta (⚠) do canto superior direito do card
+// Cria o ícone de alerta (⚠) do canto superior direito do card
 function criarIconeAlerta(faltantes: string[]): HTMLElement {
-  const texto = `Sem lote válido em estoque: ${faltantes.join("; ")}`;
+  const texto = `Estoque válido insuficiente: ${faltantes.join("; ")}`;
   const icone = document.createElement("span");
   icone.className = "comanda__alerta";
   icone.title = texto; // aparece ao passar o mouse
@@ -433,7 +331,7 @@ function desenharPrescricoes(): void {
     local.className = "comanda__local";
     const setor = document.createElement("span");
     setor.className = "comanda__setor";
-    setor.textContent = p.setor;
+    setor.textContent = p.setorNome;
     const leito = document.createElement("strong");
     leito.textContent = `Leito ${String(p.leito).padStart(2, "0")}`;
     local.append(setor, leito);
@@ -449,11 +347,13 @@ function desenharPrescricoes(): void {
     // Medicamentos prescritos
     const meds = document.createElement("ul");
     meds.className = "comanda__meds";
-    p.medicamentos.forEach((nome) => {
-      const li = document.createElement("li");
-      li.textContent = nome;
-      meds.appendChild(li);
-    });
+    p.itens
+      .filter((i) => i.restante > 0)
+      .forEach((i) => {
+        const li = document.createElement("li");
+        li.textContent = `${i.nome} — ${i.restante} un.`;
+        meds.appendChild(li);
+      });
 
     const acao = document.createElement("span");
     acao.className = "comanda__acao";
@@ -461,8 +361,8 @@ function desenharPrescricoes(): void {
 
     cartaoPrescricao.append(cab, local, paciente, meds, acao);
 
-    // NOVO: se algum medicamento está em falta (ou só tem lote vencido), o card fica amarelo e ganha o ícone de alerta
-    const faltantes = medicamentosCarregados ? medicamentosSemEstoque(p) : [];
+    // Se algum medicamento não tem estoque válido suficiente, o card fica amarelo e ganha o ícone de alerta
+    const faltantes = medicamentosCarregados ? itensSemEstoque(p) : [];
     if (faltantes.length > 0) {
       cartaoPrescricao.classList.add("comanda--alerta");
       cartaoPrescricao.appendChild(criarIconeAlerta(faltantes));
@@ -476,7 +376,7 @@ function desenharPrescricoes(): void {
   gradePrescricoes.querySelector(".comanda--destaque")?.scrollIntoView({ block: "center" });
 }
 
-// Busca as prescrições (exemplo ou API) e redesenha a fila
+// Busca as prescrições no back-end e redesenha a fila
 async function recarregarPrescricoes(): Promise<void> {
   try {
     prescricoes = await buscarPrescricoes();
@@ -504,27 +404,21 @@ function deAPI(m: MedicamentoAPI): Medicamento {
     validade: m.validade,
     preco: Number(m.preco),
     estoque: m.estoque,
+    nomeBruto: m.nome,
   };
 }
 
-// FILTRO: mantém só lotes NÃO vencidos e com saldo; ignora linhas repetidas (mesmo nome + lote + validade)
+// FILTRO (mesma regra do back-end): só lotes com saldo e dentro da validade (vencimento hoje ou depois)
 function filtrarDisponiveis(lista: MedicamentoAPI[]): Medicamento[] {
-  const vistos = new Set<string>();
   return lista
     .slice()
     .sort((a, b) => a.id - b.id)
     .map(deAPI)
     .filter((m) => calcularSituacao(m.validade) !== "vencido" && m.estoque > 0)
-    .filter((m) => {
-      const chave = `${m.nome}|${m.lote}|${m.validade.slice(0, 10)}`;
-      if (vistos.has(chave)) return false;
-      vistos.add(chave);
-      return true;
-    })
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-// Busca os medicamentos na API e atualiza a vitrine, a prescrição e os alertas da fila
+// Busca os medicamentos na API e atualiza a vitrine, a prévia e os alertas da fila
 async function carregarMedicamentos(): Promise<void> {
   avisoVitrine.textContent = "Carregando medicamentos... (o servidor pode levar alguns segundos para acordar)";
   try {
@@ -532,13 +426,13 @@ async function carregarMedicamentos(): Promise<void> {
     if (!resposta.ok) throw new Error(`Falha ao listar (status ${resposta.status}).`);
     const dados = (await resposta.json()) as MedicamentoAPI[];
     disponiveis = filtrarDisponiveis(dados);
-    medicamentosCarregados = true; // NOVO: agora os alertas da fila já podem ser calculados
+    medicamentosCarregados = true; // agora os alertas da fila já podem ser calculados
     avisoVitrine.textContent = "";
-    // Remove da prescrição qualquer item que deixou de estar disponível
-    carrinho = carrinho.filter((item) => disponiveis.some((m) => m.id === item.medicamentoId));
+    // Se há uma prescrição aberta, refaz a prévia com o estoque atual
+    if (prescricaoAtual) plano = planejarItens(prescricaoAtual);
     desenharVitrine();
     desenharCarrinho();
-    // NOVO: redesenha a fila (se ela estiver na tela) para mostrar/atualizar os cards amarelos
+    // Redesenha a fila (se ela estiver na tela) para mostrar/atualizar os cards amarelos
     if (!prescricaoAtual) desenharPrescricoes();
   } catch (erro) {
     avisoVitrine.textContent = "Não foi possível carregar os medicamentos. Verifique a conexão e recarregue a página.";
@@ -593,133 +487,135 @@ function desenharVitrine(): void {
 
 campoBuscaVitrine.addEventListener("input", desenharVitrine);
 
-// ---------- 2) Prescrição (carrinho) ----------
+// ---------- 2) Prévia da dispensação ----------
 
-// Procura um medicamento disponível pelo id
-function buscarDisponivel(id: number | null): Medicamento | undefined {
-  return id === null ? undefined : disponiveis.find((m) => m.id === id);
+// Simula o que o back-end vai fazer (dispensacao.repository): para cada item que ainda falta dispensar,
+// pega os lotes com o MESMO nome, com saldo e dentro da validade, do que vence primeiro para o que vence depois
+// (empate: menor id), e retira o que for preciso. O saldo de um lote é compartilhado entre os itens.
+// Se o estoque não cobrir tudo, o back-end dispensa só o que existe (dispensação parcial).
+function planejarItens(p: Prescricao): ItemPlano[] {
+  const saldo = new Map<number, number>();
+  return p.itens
+    .filter((item) => item.restante > 0)
+    .map((item) => {
+      const chave = chaveDoBackend(item.nomeBruto);
+      const lotes = disponiveis
+        .filter((m) => chaveDoBackend(m.nomeBruto) === chave)
+        .sort((a, b) => a.validade.slice(0, 10).localeCompare(b.validade.slice(0, 10)) || a.id - b.id);
+
+      let falta = item.restante;
+      const retiradas: ItemPlano["retiradas"] = [];
+      for (const lote of lotes) {
+        if (falta <= 0) break;
+        const atual = saldo.get(lote.id) ?? lote.estoque;
+        if (atual <= 0) continue;
+        const quantidade = Math.min(atual, falta);
+        retiradas.push({ medicamento: lote, quantidade });
+        saldo.set(lote.id, atual - quantidade);
+        falta -= quantidade;
+      }
+      return { item, retiradas, faltando: falta };
+    });
 }
 
-// Soma de todos os subtotais da prescrição
+// Soma de todos os subtotais da prévia
 function calcularTotal(): number {
-  return carrinho.reduce((soma, item) => {
-    const m = buscarDisponivel(item.medicamentoId);
-    return m && item.quantidade > 0 ? soma + calcularSubtotal(m.preco, item.quantidade) : soma;
-  }, 0);
+  return plano.reduce(
+    (soma, p) => p.retiradas.reduce((s2, r) => s2 + calcularSubtotal(r.medicamento.preco, r.quantidade), soma),
+    0,
+  );
 }
 
-// Atualiza o "Total" da prescrição
+// Atualiza o "Total" da dispensação
 function atualizarTotal(): void {
   totalEl.textContent = formatarPreco(calcularTotal());
 }
 
-// Monta os itens da dispensação a partir dos medicamentos da prescrição recebida (1 unidade de cada).
-// Para cada nome prescrito procura o lote disponível com a validade MAIS PRÓXIMA (sai primeiro quem vence antes).
-function montarItensPrescritos(): void {
-  carrinho = [];
-  if (!prescricaoAtual) return;
-
-  prescricaoAtual.medicamentos.forEach((nomePrescrito) => {
-    const chave = normalizar(nomePrescrito);
-    const candidatosValidos = disponiveis
-      .filter((m) => normalizar(m.nome) === chave)
-      .sort((a, b) => a.validade.localeCompare(b.validade));
-    const escolhido = candidatosValidos[0];
-    // Sem lote disponível, ou nome repetido na prescrição: não cria linha (o aviso mostra o que faltou)
-    if (!escolhido || carrinho.some((item) => item.medicamentoId === escolhido.id)) return;
-    carrinho.push({ medicamentoId: escolhido.id, quantidade: 1 });
-  });
-}
-
-// Nomes prescritos que NÃO estão na dispensação (sem estoque válido)
-function nomesFaltantes(): string[] {
-  if (!prescricaoAtual) return [];
-  return prescricaoAtual.medicamentos.filter((nomePrescrito) => {
-    const chave = normalizar(nomePrescrito);
-    return !carrinho.some((item) => {
-      const m = buscarDisponivel(item.medicamentoId);
-      return m !== undefined && normalizar(m.nome) === chave;
-    });
-  });
-}
-
-// Mostra, dentro da prescrição, o aviso do que está faltando
+// Mostra, dentro da prescrição, o aviso do que não será dispensado por falta de estoque
 function atualizarAvisoPrescricao(): void {
-  const faltantes = nomesFaltantes();
-  avisoPrescricao.textContent =
-    faltantes.length > 0 ? `Sem lote válido em estoque para: ${faltantes.join("; ")}. Não é possível finalizar sem eles.` : "";
+  const faltantes = plano.filter((p) => p.faltando > 0).map((p) => `${p.item.nome} (faltam ${p.faltando})`);
+  if (faltantes.length === 0) {
+    avisoPrescricao.textContent = "";
+    return;
+  }
+  const algumaRetirada = plano.some((p) => p.retiradas.length > 0);
+  avisoPrescricao.textContent = algumaRetirada
+    ? `Estoque válido insuficiente para: ${faltantes.join("; ")}. Será feita uma dispensação PARCIAL; o restante continua pendente.`
+    : `Sem estoque válido para: ${faltantes.join("; ")}. Não há o que dispensar agora.`;
 }
 
-// Desenha a lista "Medicamentos Selecionados".
-// A quantidade é só um texto: não dá para alterar, nem remover ou adicionar medicamentos.
+// Desenha a lista "Medicamentos Selecionados" (prévia dos lotes que serão usados).
+// As quantidades vêm da prescrição: não dá para alterar, remover nem adicionar medicamentos.
 function desenharCarrinho(): void {
   listaCarrinho.innerHTML = "";
   atualizarAvisoPrescricao();
 
-  // Nenhum medicamento da prescrição com estoque válido
-  if (carrinho.length === 0) {
+  if (plano.length === 0) {
     const vazio = document.createElement("li");
     vazio.className = "vazio";
     vazio.textContent = prescricaoAtual
-      ? "Nenhum medicamento da prescrição tem lote válido em estoque."
+      ? "Esta prescrição não tem mais nada a dispensar."
       : "Abra uma prescrição para ver os medicamentos.";
     listaCarrinho.appendChild(vazio);
     atualizarTotal();
     return;
   }
 
-  carrinho.forEach((item) => {
-    const medicamento = buscarDisponivel(item.medicamentoId);
-    if (!medicamento) return;
+  plano.forEach(({ item, retiradas, faltando }) => {
+    // Resumo do que foi prescrito para este item
+    const detalheItem = item.dispensada > 0 ? ` · já dispensado ${item.dispensada} de ${item.quantidade}` : "";
+    const rotuloItem = `Prescrito: ${item.restante} un.${detalheItem}`;
 
-    const linha = document.createElement("li");
-    linha.className = "disp-item";
+    retiradas.forEach(({ medicamento, quantidade }) => {
+      const linha = document.createElement("li");
+      linha.className = "disp-item";
 
-    // --- Topo: nome, lote/validade e selo "Prescrito" ---
-    const topo = document.createElement("div");
-    topo.className = "disp-item__topo";
+      const topo = document.createElement("div");
+      topo.className = "disp-item__topo";
+      const info = document.createElement("div");
+      info.className = "disp-item__info";
+      const nome = document.createElement("strong");
+      nome.className = "disp-item__nome";
+      nome.textContent = medicamento.nome;
+      const lote = document.createElement("span");
+      lote.className = "disp-item__lote";
+      lote.textContent = `Lote ${medicamento.lote} · Val. ${formatarData(medicamento.validade)}`;
+      const tag = document.createElement("span");
+      tag.className = "disp-item__tag";
+      tag.textContent = rotuloItem;
+      info.append(nome, lote, tag);
+      topo.appendChild(info);
+      linha.appendChild(topo);
 
-    const info = document.createElement("div");
-    info.className = "disp-item__info";
-    const nome = document.createElement("strong");
-    nome.className = "disp-item__nome";
-    nome.textContent = medicamento.nome;
-    const lote = document.createElement("span");
-    lote.className = "disp-item__lote";
-    lote.textContent = `Lote ${medicamento.lote} · Val. ${formatarData(medicamento.validade)}`;
-    info.append(nome, lote);
+      const base = document.createElement("div");
+      base.className = "disp-item__base";
+      const rotuloQtd = document.createElement("span");
+      rotuloQtd.className = "disp-item__qtd";
+      rotuloQtd.append("Qtd. ");
+      const qtd = document.createElement("strong");
+      qtd.textContent = String(quantidade);
+      rotuloQtd.appendChild(qtd);
+      const unitario = document.createElement("span");
+      unitario.className = "disp-item__unitario";
+      unitario.textContent = `× ${formatarPreco(medicamento.preco)}`;
+      const subtotal = document.createElement("strong");
+      subtotal.className = "disp-item__subtotal";
+      subtotal.textContent = formatarPreco(calcularSubtotal(medicamento.preco, quantidade));
+      base.append(rotuloQtd, unitario, subtotal);
+      linha.appendChild(base);
+      listaCarrinho.appendChild(linha);
+    });
 
-    // Selo "Prescrito": este item veio da prescrição recebida
-    const tag = document.createElement("span");
-    tag.className = "disp-item__tag";
-    tag.textContent = "Prescrito";
-    info.appendChild(tag);
-
-    topo.appendChild(info);
-    linha.appendChild(topo);
-
-    // --- Base: quantidade (fixa), preço unitário e subtotal ---
-    const base = document.createElement("div");
-    base.className = "disp-item__base";
-
-    const rotuloQtd = document.createElement("span");
-    rotuloQtd.className = "disp-item__qtd";
-    rotuloQtd.append("Qtd. ");
-    const qtd = document.createElement("strong");
-    qtd.textContent = String(item.quantidade);
-    rotuloQtd.appendChild(qtd);
-
-    const unitario = document.createElement("span");
-    unitario.className = "disp-item__unitario";
-    unitario.textContent = `× ${formatarPreco(medicamento.preco)}`;
-
-    const subtotal = document.createElement("strong");
-    subtotal.className = "disp-item__subtotal";
-    subtotal.textContent = formatarPreco(calcularSubtotal(medicamento.preco, item.quantidade));
-
-    base.append(rotuloQtd, unitario, subtotal);
-    linha.appendChild(base);
-    listaCarrinho.appendChild(linha);
+    // Parte do item que não será atendida agora
+    if (faltando > 0) {
+      const aviso = document.createElement("li");
+      aviso.className = "vazio";
+      aviso.textContent =
+        retiradas.length === 0
+          ? `${item.nome}: sem lote válido em estoque (faltam ${faltando} un.).`
+          : `${item.nome}: faltam ${faltando} un. por falta de estoque válido.`;
+      listaCarrinho.appendChild(aviso);
+    }
   });
 
   atualizarTotal();
@@ -733,13 +629,13 @@ async function abrirDispensacao(p: Prescricao): Promise<void> {
   await carregamentoInicial;
 
   prescricaoAtual = p;
-  campoSetor.value = p.setor; // mostra "UTI" ou "Enfermaria" direto no campo
+  campoSetor.value = p.setorNome; // mostra o setor como o back-end informou (ex.: "UTI Adulto")
   campoLeito.value = String(p.leito);
   campoPaciente.value = p.paciente;
-  origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida ${tempoRelativo(p.recebidaEm)}`;
+  origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida ${tempoRelativo(p.recebidaEm)}${p.status === "PARCIALMENTE_DISPENSADA" ? " · parcialmente dispensada" : ""}`;
   campoBuscaVitrine.value = "";
 
-  montarItensPrescritos();
+  plano = planejarItens(p);
 
   telaPrescricoes.hidden = true;
   telaDispensar.hidden = false;
@@ -751,7 +647,7 @@ async function abrirDispensacao(p: Prescricao): Promise<void> {
 // Volta para a lista de prescrições (sem finalizar)
 function fecharDispensacao(): void {
   prescricaoAtual = null;
-  carrinho = [];
+  plano = [];
   campoSetor.value = "";
   campoLeito.value = "";
   campoPaciente.value = "";
@@ -776,43 +672,29 @@ function validarPrescricao(): { erro: string } | ResumoCheckin {
 
   if (!prescricaoAtual) return { erro: "Abra uma prescrição para dispensar." };
 
-  // O setor vem direto da prescrição aberta
-  const setor = SETORES[prescricaoAtual.setor];
-  if (!setor) return { erro: "Setor inválido na prescrição." };
-
-  const numeroLeito = Number(campoLeito.value);
-  if (!Number.isInteger(numeroLeito) || numeroLeito < LEITO_MIN || numeroLeito > LEITO_MAX) {
-    return { erro: `Informe um leito de ${LEITO_MIN} a ${LEITO_MAX}.` };
-  }
-
-  // Todos os medicamentos da prescrição são obrigatórios
-  const faltantes = nomesFaltantes();
-  if (faltantes.length > 0) {
-    return { erro: `Medicamento prescrito sem lote válido em estoque: ${faltantes.join("; ")}.` };
-  }
-
-  if (carrinho.length === 0) return { erro: "Nenhum medicamento da prescrição tem lote válido em estoque." };
-
-  const linhas: LinhaResumo[] = [];
-  for (const item of carrinho) {
-    const m = buscarDisponivel(item.medicamentoId);
-    if (!m) return { erro: "Um dos medicamentos da prescrição não está mais disponível. Volte às comandas e abra a prescrição novamente." };
-    // Trava final: medicamento vencido NUNCA pode ser dispensado
-    if (calcularSituacao(m.validade) === "vencido") {
-      return { erro: `${m.nome} (lote ${m.lote}) está vencido e não pode ser dispensado.` };
-    }
-    if (!Number.isInteger(item.quantidade) || item.quantidade < 1) {
-      return { erro: `Informe a quantidade de ${m.nome}.` };
-    }
-    if (item.quantidade > m.estoque) {
-      return { erro: `Saldo insuficiente de ${m.nome}: disponível ${m.estoque}.` };
-    }
-    linhas.push({ medicamento: m, quantidade: item.quantidade, subtotal: calcularSubtotal(m.preco, item.quantidade) });
+  // O back-end dispensa o que houver em estoque; só não há o que fazer se nenhum item tem lote válido
+  const linhas: LinhaResumo[] = plano.flatMap((p) =>
+    p.retiradas.map((r) => ({
+      medicamento: r.medicamento,
+      quantidade: r.quantidade,
+      subtotal: calcularSubtotal(r.medicamento.preco, r.quantidade),
+    })),
+  );
+  if (linhas.length === 0) {
+    return { erro: "Nenhum medicamento da prescrição tem lote válido em estoque. Não há o que dispensar." };
   }
 
   const total = linhas.reduce((soma, l) => soma + l.subtotal, 0);
-  const leito = `${setor.prefixo}-${String(numeroLeito).padStart(2, "0")}`;
-  return { linhas, leito, setor: setor.nome, paciente: prescricaoAtual.paciente, total, usuario };
+  return {
+    linhas,
+    leito: `Leito ${String(prescricaoAtual.leito).padStart(2, "0")}`,
+    setor: prescricaoAtual.setorNome,
+    paciente: prescricaoAtual.paciente,
+    total,
+    usuario,
+    prescricaoId: prescricaoAtual.id,
+    temFalta: plano.some((p) => p.faltando > 0),
+  };
 }
 
 // Cria uma célula de texto para a tabela do check-in
@@ -873,12 +755,12 @@ document.addEventListener("keydown", (evento) => {
   if (evento.key === "Escape" && modal.classList.contains("aberto")) fecharCheckin();
 });
 
-// ---------- 4) Confirmação: grava a dispensação (vai para o Histórico) ----------
+// ---------- 4) Confirmação: registra a dispensação no back-end (vai para o Histórico) ----------
 
 checkinConfirmar.addEventListener("click", async () => {
   if (!resumoAtual || enviando) return;
 
-  const usuarioAtual = obterUsuarioLogado() ?? resumoAtual.usuario;
+  const usuarioAtual = obterUsuarioLogado();
   if (!usuarioAtual) {
     checkinErro.textContent = "Sessão inválida. Faça login novamente antes de confirmar a dispensação.";
     return;
@@ -890,50 +772,38 @@ checkinConfirmar.addEventListener("click", async () => {
   checkinConfirmar.textContent = "Registrando...";
   checkinErro.textContent = "";
 
-  const { linhas, leito, setor, paciente, total } = resumoAtual;
-  const prescricaoId = prescricaoAtual?.id ?? null;
+  const { leito, prescricaoId, temFalta } = resumoAtual;
 
   try {
+    // O back-end só precisa de QUEM dispensa e DE QUAL prescrição: ele escolhe os lotes, as quantidades,
+    // calcula o valor, baixa o estoque, grava o histórico e atualiza o status da prescrição
     const resposta = await fetch(API_DISPENSACOES, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         funcionario_id: usuarioAtual.funcionario_id,
-        leito,
-        setor,
-        paciente,
         prescricao_id: prescricaoId,
-        valor_total: total,
-        usuario_nome: usuarioAtual.nome,
-        usuario_matricula: usuarioAtual.matricula,
-        usuario_email: usuarioAtual.email,
-        responsavel: `${usuarioAtual.nome} (${usuarioAtual.matricula})`,
-        usuario: usuarioAtual,
-        itens: linhas.map((l) => ({
-          medicamento_id: l.medicamento.id,
-          quantidade: l.quantidade,
-          preco_unitario: l.medicamento.preco,
-        })),
       }),
     });
 
-    if (!resposta.ok) {
-      // Tenta mostrar a mensagem enviada pelo servidor, se existir
-      let detalhe = "";
-      try {
-        const corpo = (await resposta.json()) as Record<string, unknown>;
-        detalhe = String(corpo.erro ?? corpo.error ?? corpo.message ?? corpo.mensagem ?? "");
-      } catch {
-        // resposta sem JSON: segue com a mensagem padrão
-      }
-      throw new Error(detalhe || `Falha ao registrar (status ${resposta.status}).`);
+    let corpo: Record<string, unknown> = {};
+    try {
+      corpo = (await resposta.json()) as Record<string, unknown>;
+    } catch {
+      // resposta sem JSON: segue com a mensagem padrão
     }
 
-    // Registra no histórico local com os dados do usuário logado
-    registrarNoHistorico({ ...resumoAtual, usuario: usuarioAtual }, prescricaoId);
+    if (!resposta.ok) {
+      throw new Error(String(corpo.erro ?? "") || `Falha ao registrar (status ${resposta.status}).`);
+    }
 
-    // Sucesso: a prescrição foi atendida, então sai da fila
-    if (prescricaoAtual) await removerPrescricao(prescricaoAtual.id);
+    // O back-end responde 201 mesmo quando não havia estoque para dispensar nada (sem "id" na resposta)
+    if (typeof corpo.id !== "number") {
+      throw new Error(String(corpo.mensagem ?? "") || "Nenhum medicamento disponível para dispensação.");
+    }
+
+    // Avisos de estoque baixo enviados pelo back-end
+    const alertas = Array.isArray(corpo.alertas) ? (corpo.alertas as unknown[]).map(String) : [];
 
     // Fecha o check-in e volta para a lista de prescrições
     enviando = false;
@@ -941,7 +811,9 @@ checkinConfirmar.addEventListener("click", async () => {
     resumoAtual = null;
     fecharDispensacao();
     mostrarMensagem(
-      `Dispensação registrada para ${leito} por ${usuarioAtual.nome} (${usuarioAtual.matricula}). Ela já está no Histórico.`,
+      `Dispensação registrada (${leito}) por ${usuarioAtual.nome} (${usuarioAtual.matricula}).` +
+        (temFalta ? " Foi parcial: o restante continua pendente." : "") +
+        (alertas.length > 0 ? ` ${alertas.join(" ")}` : ""),
     );
     await carregarMedicamentos(); // atualiza os saldos (e os alertas dos cards da fila)
   } catch (erro) {
@@ -965,12 +837,8 @@ void recarregarPrescricoes();
 
 // Atualiza o "há X min" e as novas prescrições a cada 30 segundos
 window.setInterval(() => void recarregarPrescricoes(), 30000);
-// Se outra aba (ex.: Início) criar uma prescrição nova, a fila acompanha na hora
-window.addEventListener("storage", (evento) => {
-  if (evento.key === CHAVE_PRESCRICOES) void recarregarPrescricoes();
-});
 
-// NOVO: ao voltar para esta aba, confere o estoque de novo (só se a fila estiver na tela,
+// Ao voltar para esta aba, confere o estoque de novo (só se a fila estiver na tela,
 // para não mexer numa dispensação que está sendo preenchida)
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !prescricaoAtual) void carregarMedicamentos();
