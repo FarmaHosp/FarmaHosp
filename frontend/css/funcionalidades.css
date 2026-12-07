@@ -348,3 +348,61 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ============================================================
+   RESPONSIVIDADE (funcionalidades.css)
+   Ajustes para notebook pequeno, tablet e celular.
+   Fica no FIM do arquivo de propósito: como vem por último,
+   estas regras têm prioridade sobre as anteriores.
+   Pontos de quebra usados: 1600px, 860px, 600px, 380px
+   ============================================================ */
+
+/* Imagens e vídeos nunca ficam maiores que o espaço onde estão */
+img,
+svg,
+video {
+  max-width: 100%;
+}
+
+/* Telas muito grandes: o conteúdo cresce um pouco, mas não fica esticado demais */
+@media (min-width: 1600px) {
+  :root {
+    --largura-maxima: 1440px;
+  }
+}
+
+/* ----- Celular (até 600px) ----- */
+@media (max-width: 600px) {
+  :root {
+    --altura-topo: 64px;
+  }
+
+  .topo__interno {
+    gap: 0.75rem;
+  }
+
+  .marca__nome {
+    font-size: 1.2rem;
+  }
+
+  .conteudo {
+    padding: 1.25rem 0;
+  }
+
+  .rodape-site__links {
+    gap: 0.75rem 1rem;
+  }
+}
+
+/* ----- Celulares bem pequenos (até 380px) ----- */
+@media (max-width: 380px) {
+  .marca__nome {
+    font-size: 1.05rem;
+  }
+
+  .marca__logo {
+    width: 32px;
+    height: 32px;
+  }
+}

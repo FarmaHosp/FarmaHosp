@@ -824,7 +824,6 @@ formulario.addEventListener("submit", async (evento) => {
 });
 
 // ---------- Início ----------
-
 // Cabeçalho da tabela fixo durante a rolagem
 fixarCabecalho();
 

@@ -475,3 +475,70 @@
     transition: none !important;
   }
 }
+
+
+/* ============================================================
+   RESPONSIVIDADE (meulogin.css)
+   Ajustes para notebook pequeno, tablet e celular.
+   Fica no FIM do arquivo de propósito: como vem por último,
+   estas regras têm prioridade sobre as anteriores.
+   Pontos de quebra usados: 900px, 600px, 380px
+   ============================================================ */
+
+/* ----- Tablet (até 900px) ----- */
+@media (max-width: 900px) {
+  .meulogin-conteudo {
+    padding: 1.25rem 1.25rem 2rem;
+  }
+}
+
+/* ----- Celular (até 600px) ----- */
+@media (max-width: 600px) {
+  .meulogin-cabecalho {
+    padding: 1.1rem;
+  }
+
+  /* Topo do cartão: o selo de status desce se não couber */
+  .meulogin-cartao__topo {
+    flex-wrap: wrap;
+  }
+
+  .meulogin-status {
+    margin-left: 0;
+  }
+
+  /* Botões ocupam a largura toda: mais fáceis de tocar */
+  .meulogin-acoes {
+    flex-direction: column;
+  }
+
+  .btn-primario,
+  .btn-secundario {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .btn-sair-destaque {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* 16px evita o zoom automático do iPhone ao tocar no campo */
+  .meulogin-campo input {
+    font-size: 16px;
+  }
+}
+
+/* ----- Celulares bem pequenos (até 380px) ----- */
+@media (max-width: 380px) {
+  .meulogin-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 0.95rem;
+  }
+
+  .meulogin-dado {
+    padding: 0.75rem 0.85rem;
+  }
+}

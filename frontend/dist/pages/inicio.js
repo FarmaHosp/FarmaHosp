@@ -1,42 +1,33 @@
 // ============================================================
 // inicio.ts - Página "Início" (FarmaHosp)
-// Responsável por:
-//   1) KPIs de estoque: calculados com os medicamentos do catálogo (API)
-//      (o KPI "Dispensações hoje" é controlado só pelo dispensacaoHoje.ts)
-//   2) "Relação de Medicamentos": gráfico de rosca (% por categoria)
-//   3) "Prescrições": fila que vem do BACK-END, consultada periodicamente
-//      e SEM limite de prescrições (cards clicáveis -> aba Dispensação)
 // ============================================================
-// As prescrições vêm do módulo compartilhado (o mesmo usado pela Dispensação)
 import { buscarPrescricoes, ordenarPorPrioridade, tempoRelativo, urlDaPrescricao, } from "./prescricoes.js";
 // KPI "Dispensações hoje" (conta o dia e zera à 00:00)
 import { iniciarKpiDispensacoes } from "./dispensacaoHoje.js";
 // ---------- Configurações ----------
-// Endereço da API (back-end)
 const API_BASE = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS = `${API_BASE}/medicamentos`;
 // Lote que vence em até X dias recebe o alerta de validade
 const DIAS_ALERTA = 30;
 // Lotes com saldo MENOR que isto entram no KPI "Baixo estoque" (mesmo limite do catalogo.ts)
 const LIMITE_BAIXO_ESTOQUE = 20;
-// De quanto em quanto tempo os KPIs e o gráfico se atualizam sozinhos (15 segundos)
+//KPIs e o gráfico se atualizam sozinhos (15 segundos)
 const INTERVALO_ATUALIZACAO_MS = 15000;
-// De quanto em quanto tempo o Início pergunta ao back-end se chegaram prescrições novas (1 minuto)
+//Início pergunta ao back-end se chegaram prescrições novas (1 minuto)
 const INTERVALO_PRESCRICOES_MS = 60000;
 const CATEGORIAS = [
-    { nome: "Antibióticos", cor: "#0a7cff", palavras: ["amoxicilina", "clavulanato", "ceftriaxona", "meropenem", "vancomicina", "piperacilina", "tazobactam", "cefalexina", "azitromicina", "ciprofloxacino"] },
-    // Alteplase é trombolítico; foi agrupado aqui por afinidade (ajuste se preferir outra categoria)
-    { nome: "Anticoagulantes", cor: "#8f1218", palavras: ["enoxaparina", "heparina", "alteplase", "varfarina"] },
-    { nome: "Analgésicos", cor: "#13c8f5", palavras: ["dipirona", "paracetamol", "tramadol", "morfina", "fentanila", "cetoprofeno", "ibuprofeno"] },
+    { nome: "Antibióticos", cor: "#008deb", palavras: ["amoxicilina", "clavulanato", "ceftriaxona", "meropenem", "vancomicina", "piperacilina", "tazobactam", "cefalexina", "azitromicina", "ciprofloxacino"] },
+    // Alteplase é trombolítico; foi agrupado aqui por afinidade 
+    { nome: "Anticoagulantes", cor: "#681d21", palavras: ["enoxaparina", "heparina", "alteplase", "varfarina"] },
+    { nome: "Analgésicos", cor: "#00c2f3", palavras: ["dipirona", "paracetamol", "tramadol", "morfina", "fentanila", "cetoprofeno", "ibuprofeno"] },
     { nome: "Sedativos e anestésicos", cor: "#5b6b8c", palavras: ["midazolam", "propofol", "diazepam", "cetamina"] },
-    { nome: "Cardiovasculares", cor: "#1d6b3a", palavras: ["noradrenalina", "adrenalina", "atropina", "amiodarona", "furosemida"] },
-    { nome: "Corticoides", cor: "#3f8f6b", palavras: ["hidrocortisona", "dexametasona", "prednisona", "metilprednisolona"] },
-    { nome: "Gastrointestinais", cor: "#6fb7e9", palavras: ["omeprazol", "ondansetrona", "metoclopramida", "buscopan", "escopolamina"] },
-    { nome: "Soluções e eletrólitos", cor: "#14323a", palavras: ["soro", "ringer", "glicose", "cloreto"] },
-    { nome: "Hormônios", cor: "#ff7b0f", palavras: ["insulina"] },
-    { nome: "Hemoderivados", cor: "#b9c4cf", palavras: ["albumina", "imunoglobulina"] },
+    { nome: "Cardiovasculares", cor: "#0011ff", palavras: ["noradrenalina", "adrenalina", "atropina", "amiodarona", "furosemida"] },
+    { nome: "Corticoides", cor: "#000277", palavras: ["hidrocortisona", "dexametasona", "prednisona", "metilprednisolona"] },
+    { nome: "Gastrointestinais", cor: "#992c2c", palavras: ["omeprazol", "ondansetrona", "metoclopramida", "buscopan", "escopolamina"] },
+    { nome: "Soluções e eletrólitos", cor: "#353535", palavras: ["soro", "ringer", "glicose", "cloreto"] },
+    { nome: "Hormônios", cor: "#2e0000", palavras: ["insulina"] },
+    { nome: "Hemoderivados", cor: "#ff0000", palavras: ["albumina", "imunoglobulina"] },
 ];
-// Tudo que não casar com nenhuma categoria acima cai aqui
 const CATEGORIA_OUTROS = { nome: "Outros", cor: "#d3dcd9", palavras: [] };
 // ---------- Funções de apoio ----------
 // Busca um elemento pelo id e avisa com clareza se ele não existir no HTML
@@ -96,7 +87,6 @@ function classificar(nome) {
     const nomeLimpo = normalizar(nome);
     return CATEGORIAS.find((c) => c.palavras.some((p) => nomeLimpo.includes(p))) ?? CATEGORIA_OUTROS;
 }
-// ---------- Referências aos elementos da tela ----------
 const kpiEstoqueValor = obter("kpi-estoque-valor");
 const kpiEstoqueRodape = obter("kpi-estoque-rodape");
 const kpiAlertasValor = obter("kpi-alertas-valor");

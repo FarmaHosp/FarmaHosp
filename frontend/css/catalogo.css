@@ -450,15 +450,7 @@ input:focus {
   }
 }
 
-@media (max-width: 900px) {
-  .vitrine {
-    flex-direction: column;
-    align-items: center;
-  }
-  .prateleira {
-    width: 100%;
-  }
-}
+/* (o ajuste do frasco e da prateleira em telas menores agora fica na seção RESPONSIVIDADE, no fim do arquivo) */
 
 @media (max-width: 520px) {
   .formulario {
@@ -903,4 +895,154 @@ input:focus {
 
 .mini.entrando {
   animation: entrar 0.5s ease-out;
+}
+
+
+/* ============================================================
+   RESPONSIVIDADE (catalogo.css)
+   Ajustes para notebook pequeno, tablet e celular.
+   Fica no FIM do arquivo de propósito: como vem por último,
+   estas regras têm prioridade sobre as anteriores.
+   Pontos de quebra usados: 1240px, 900px, 600px, 520px, 480px
+   ============================================================ */
+
+/* ----- Até 1240px: o frasco fica EM CIMA da prateleira -----
+   Lado a lado, os dois precisam de ~504px; abaixo disso a coluna
+   da esquerda fica estreita e a prateleira vazaria para fora. */
+@media (max-width: 1240px) {
+  .vitrine {
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .prateleira {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+/* ----- Tablet em pé (621px a 900px) -----
+   Aqui o layout já tem 1 coluna só (largura total), então sobra
+   espaço e o frasco volta a ficar ao lado da prateleira. */
+@media (min-width: 621px) and (max-width: 900px) {
+  .vitrine {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .prateleira {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* ----- Celular (até 600px) ----- */
+@media (max-width: 600px) {
+  .layout {
+    gap: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .coluna-esquerda .cartao,
+  .coluna-direita.cartao {
+    padding: 12px;
+  }
+
+  .container-cadastro {
+    padding: 10px 12px;
+  }
+
+  /* Tabela mostra menos linhas por vez (o resto continua na rolagem) */
+  .coluna-direita .tabela-rolagem {
+    --linhas-visiveis: 8;
+  }
+
+  .celula-nome {
+    max-width: 11rem;
+  }
+
+  .tabela-rolagem th,
+  .tabela-rolagem td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  /* Menus de filtro nunca passam da largura da tela */
+  .menu-filtro {
+    max-width: calc(100vw - 16px);
+  }
+
+  .menu-filtro__faixa {
+    min-width: 0;
+  }
+}
+
+/* ----- Celulares estreitos (até 520px): frascos menores na prateleira ----- */
+@media (max-width: 520px) {
+  .prateleira {
+    padding: 12px 8px 10px;
+  }
+
+  .frascos-prateleira {
+    gap: 4px;
+  }
+
+  .mini {
+    width: 46px;
+  }
+
+  .mini::after {
+    width: 46px;
+  }
+
+  .mini-tampa {
+    width: 28px;
+  }
+
+  .mini-corpo {
+    width: 44px;
+    height: 60px;
+  }
+}
+
+/* ----- Pop-up de exclusão no celular (até 480px) ----- */
+@media (max-width: 480px) {
+  .modal-caixa {
+    padding: 16px;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  /* Botões um embaixo do outro, com "Excluir" em cima */
+  .modal-acoes {
+    flex-direction: column-reverse;
+  }
+
+  .modal-acoes button {
+    width: 100%;
+  }
+}
+
+/* ----- Telas de toque (celular e tablet): alvos de toque maiores ----- */
+@media (pointer: coarse) {
+  .tabela-rolagem .btn-filtro {
+    width: 34px;
+    height: 34px;
+  }
+
+  .btn-lixeira {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .menu-filtro .menu-filtro__item {
+    padding: 12px;
+  }
+}
+
+/* Rolagem suave da tabela no celular */
+.tabela-rolagem {
+  -webkit-overflow-scrolling: touch;
 }
