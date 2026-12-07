@@ -295,3 +295,33 @@ body {
   color: var(--jj-vermelho);
   font-weight: 700;
 }
+
+/* ============================================================
+   PADRONIZAÇÃO DE CORES POR SETOR (Badges e Bordas de Card)
+   ============================================================ */
+.setor--clinica-medica {
+  background-color: var(--einstein-azul) !important;
+  color: var(--branco) !important;
+}
+
+.setor--enfermaria {
+  background-color: var(--jj-verde) !important;
+  color: var(--branco) !important;
+}
+
+.setor--uti-adulto {
+  background-color: var(--jj-vermelho) !important;
+  color: var(--branco) !important;
+}
+
+.card-setor--clinica-medica {
+  border-left: 4px solid var(--einstein-azul) !important;
+}
+
+.card-setor--enfermaria {
+  border-left: 4px solid var(--jj-verde) !important;
+}
+
+.card-setor--uti-adulto {
+  border-left: 4px solid var(--jj-vermelho) !important;
+}

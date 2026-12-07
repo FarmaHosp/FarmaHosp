@@ -34,26 +34,26 @@
     </div>
   </header>
 
-  <!-- ===== TELA 1: COMANDAS (prescrições recebidas). É a primeira tela ao abrir a aba ===== -->
-  <main id="tela-comandas" class="comandas-tela">
-    <section class="comandas-painel" aria-labelledby="titulo-comandas">
-      <header class="comandas-cab">
+  <!-- ===== TELA 1: PRESCRIÇÕES (prescrições recebidas). É a primeira tela ao abrir a aba ===== -->
+  <main id="tela-prescricoes" class="prescricoes-tela">
+    <section class="prescricoes-painel" aria-labelledby="titulo-prescricoes">
+      <header class="prescricoes-cab">
         <div>
-          <h2 id="titulo-comandas">Prescrições Recebidas</h2>
-          <p>Prescrições em ordem de chegada: a que espera há mais tempo aparece primeiro. Clique em uma prescrição para dispensar.</p>
+          <h2 id="titulo-prescricoes">Prescrições Recebidas</h2>
+          <p>Prescrições em ordem de chegada. Clique em uma prescrição para dispensar.</p>
         </div>
-        <span class="comandas-selo" id="comandas-contador">0 pendentes</span>
+        <span class="prescricoes-selo" id="prescricoes-contador">0 pendentes</span>
       </header>
 
-      <p id="mensagem-comandas" class="mensagem" role="status" aria-live="polite"></p>
-      <p id="aviso-comandas" class="disp-aviso" role="status" aria-live="polite"></p>
+      <p id="mensagem-prescricoes" class="mensagem" role="status" aria-live="polite"></p>
+      <p id="aviso-prescricoes" class="disp-aviso" role="status" aria-live="polite"></p>
 
-      <!-- As comandas são desenhadas aqui pelo dispensacao.ts -->
-      <div id="grade-comandas" class="comandas-grade"></div>
+      <!-- As prescrições são desenhadas aqui pelo dispensacao.ts -->
+      <div id="grade-prescricoes" class="prescricoes-grade"></div>
     </section>
   </main>
 
-  <!-- ===== TELA 2: DISPENSAÇÃO (aparece ao clicar numa comanda) ===== -->
+  <!-- ===== TELA 2: DISPENSAÇÃO (aparece ao clicar numa prescrição) ===== -->
   <main id="tela-dispensar" class="container-layout conteudo" hidden>
     <section id="vitrine" class="vitrine">
       <div class="disp-vitrine">
@@ -74,7 +74,7 @@
     </section>
 
     <aside class="carrinho" aria-labelledby="titulo-carrinho">
-      <button type="button" id="btn-voltar-comandas" class="secundario disp-voltar">← Voltar às comandas</button>
+      <button type="button" id="btn-voltar-prescricoes" class="secundario disp-voltar">← Voltar às prescrições</button>
 
       <h2 id="titulo-carrinho">Prescrição</h2>
       <p id="prescricao-origem" class="disp-origem"></p>
