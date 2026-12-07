@@ -8,7 +8,7 @@ export enum StatusPrescricao {
 export enum SetorEnfermaria {
     UTI_ADULTO = "UTI_ADULTO",
     CLINICA_MEDICA = "CLINICA_MEDICA",
-    EMFERMARIA = "EMFERMARIA"
+    ENFERMARIA = "ENFERMARIA"
 }
 
 export interface PrescricaoExterna {
@@ -19,7 +19,6 @@ export interface PrescricaoExterna {
     data_emissao: string;
     medicamentos: {
         id: number;
-        nome: string;
         quantidade: number;
     }[];
 }
