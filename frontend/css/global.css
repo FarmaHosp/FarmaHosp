@@ -434,3 +434,143 @@ tbody tr:hover {
 .rodape-site__links a:hover {
   color: var(--einstein-azul);
 }
+
+
+.menu-usuario {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.menu-usuario__dropdown {
+    position: relative;
+}
+
+/* Botão do ícone */
+
+.menu-usuario__botao {
+    width: 42px;
+    height: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: var(--tinta);
+    background: transparent;
+
+    border: 1px solid var(--linha);
+    border-radius: 50%;
+
+    cursor: pointer;
+    list-style: none;
+
+    transition: 0.2s ease;
+}
+
+.menu-usuario__botao::-webkit-details-marker {
+    display: none;
+}
+
+.menu-usuario__botao:hover,
+.menu-usuario__dropdown[open] .menu-usuario__botao {
+    background: var(--superficie);
+    border-color: var(--destaque);
+    color: var(--destaque);
+}
+
+/* Painel flutuante */
+
+.menu-usuario__painel {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+
+    width: 230px;
+
+    background: #fff;
+    border: 1px solid var(--linha);
+    border-radius: 12px;
+
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+
+    z-index: 1000;
+    overflow: hidden;
+
+    animation: aparecer-menu 0.18s ease;
+}
+
+@keyframes aparecer-menu {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Cabeçalho do painel */
+
+.menu-usuario__cabecalho {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    padding: 16px;
+
+    border-bottom: 1px solid var(--linha);
+}
+
+.menu-usuario__cabecalho strong {
+    color: var(--tinta);
+    font-size: 0.95rem;
+}
+
+.menu-usuario__cabecalho span {
+    color: var(--texto-secundario);
+    font-size: 0.8rem;
+}
+
+/* Opções */
+
+.menu-usuario__opcoes {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+}
+
+.menu-usuario__opcoes a,
+.menu-usuario__opcoes button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    width: 100%;
+    padding: 11px 12px;
+
+    color: var(--tinta);
+    background: transparent;
+
+    border: none;
+    border-radius: 7px;
+
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    text-decoration: none;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.menu-usuario__opcoes a:hover,
+.menu-usuario__opcoes button:hover {
+    background: var(--fundo);
+}
+
+.menu-usuario__opcoes button {
+    color: #dc4545;
+}

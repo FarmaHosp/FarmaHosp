@@ -1,5 +1,12 @@
 
-/* Conteúdo principal */
+/* ========================================
+   FARMAHOSP - HISTÓRICO
+   Estilos da página de histórico
+======================================== */
+
+/* ========================================
+   CONTEÚDO PRINCIPAL
+======================================== */
 
 .historico {
     width: 100%;
@@ -9,8 +16,9 @@
     padding: 1.5rem 2rem 2.5rem;
 }
 
-
-/* Cabeçalho interno */
+/* ========================================
+   CABEÇALHO INTERNO
+======================================== */
 
 .historico .topo {
     display: flex;
@@ -37,8 +45,9 @@
     font-weight: 800;
 }
 
-
-/* Indicadores */
+/* ========================================
+   INDICADORES
+======================================== */
 
 .historico .indicadores {
     display: grid;
@@ -59,9 +68,7 @@
     border-radius: 14px;
     box-shadow: 0 4px 14px rgba(15, 46, 51, 0.04);
     overflow: hidden;
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .historico .indicadores article::before {
@@ -109,8 +116,9 @@
     overflow-wrap: anywhere;
 }
 
-
-/* Pesquisa e filtros */
+/* ========================================
+   PESQUISA E FILTROS
+======================================== */
 
 .historico .secao-consulta {
     position: relative;
@@ -133,35 +141,54 @@
     background: var(--branco);
     border: 1px solid var(--linha);
     border-radius: 9px;
-    transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
+    box-shadow: none;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .historico .campo-pesquisa:focus-within {
     border-color: var(--hosp);
-    box-shadow: 0 0 0 3px rgba(0, 140, 255, 0.10);
+    box-shadow: 0 0 0 3px rgba(23, 116, 222, 0.10);
+}
+
+.historico .campo-pesquisa input,
+.historico .campo-pesquisa input[type="search"] {
+    width: 100%;
+    height: 46px;
+    min-width: 0;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent;
+    color: var(--tinta);
+    font-family: var(--fonte-corpo);
+    font-size: 0.85rem;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.historico .campo-pesquisa input::placeholder {
+    color: var(--texto-fraco);
+}
+
+.historico .campo-pesquisa input:focus,
+.historico .campo-pesquisa input:focus-visible {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.historico .campo-pesquisa input[type="search"]::-webkit-search-cancel-button,
+.historico .campo-pesquisa input[type="search"]::-webkit-search-decoration {
+    display: none;
+    -webkit-appearance: none;
 }
 
 .historico .icone-pesquisa {
     color: var(--texto-fraco);
     font-size: 1.5rem;
-}
-
-.historico .campo-pesquisa input {
-    width: 100%;
-    height: 46px;
-    padding: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    color: var(--tinta);
-    font-family: var(--fonte-corpo);
-    font-size: 0.85rem;
-}
-
-.historico .campo-pesquisa input::placeholder {
-    color: var(--texto-fraco);
 }
 
 .historico #btn-limpar-busca {
@@ -177,6 +204,8 @@
     color: var(--erro);
 }
 
+/* Botão de filtros */
+
 .historico .btn-abrir-filtros {
     display: flex;
     height: 46px;
@@ -190,7 +219,7 @@
     border-radius: 9px;
     font-size: 0.85rem;
     font-weight: 700;
-    transition: 0.2s;
+    transition: 0.2s ease;
 }
 
 .historico .btn-abrir-filtros:hover {
@@ -216,6 +245,8 @@
     color: var(--branco);
 }
 
+/* Botões gerais */
+
 .historico button {
     border: none;
     border-radius: 8px;
@@ -225,20 +256,45 @@
     transition: 0.2s ease;
 }
 
+/* Botão de exportação */
+
 .historico #btn-exportar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
     min-height: 46px;
-    padding: 0 1.2rem;
+    padding: 0 18px;
     background: var(--primaria);
     color: var(--branco);
+    border: 1px solid var(--primaria);
+    border-radius: 9px;
+    font-family: var(--fonte-corpo);
     font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s ease;
 }
 
 .historico #btn-exportar:hover {
     background: var(--primaria-escura);
+    border-color: var(--primaria-escura);
+    box-shadow: 0 4px 12px rgba(15, 46, 51, 0.15);
+    transform: translateY(-1px);
 }
 
+.historico #btn-exportar:active {
+    transform: translateY(0);
+}
 
-/* Modal de filtros */
+.historico .icone-exportar {
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+/* ========================================
+   MODAL DE FILTROS
+======================================== */
 
 .historico #modal-filtros {
     position: fixed;
@@ -256,9 +312,12 @@
     box-shadow: 0 12px 40px rgba(15, 46, 51, 0.18);
     opacity: 1;
     transform: scale(1);
-    transition:
-        opacity 0.2s ease,
-        transform 0.2s ease;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.historico #modal-filtros::backdrop {
+    background: rgba(15, 46, 51, 0.45);
+    backdrop-filter: blur(3px);
 }
 
 @starting-style {
@@ -266,11 +325,6 @@
         opacity: 0;
         transform: scale(0.96);
     }
-}
-
-.historico #modal-filtros::backdrop {
-    background: rgba(15, 46, 51, 0.45);
-    backdrop-filter: blur(3px);
 }
 
 .historico .modal-filtros-cabecalho {
@@ -308,8 +362,7 @@
     color: var(--branco);
 }
 
-
-/* Formulário de filtros */
+/* Formulário */
 
 .historico #form-filtros {
     display: flex;
@@ -367,9 +420,7 @@
     border-radius: 7px;
     font-family: var(--fonte-corpo);
     font-size: 0.82rem;
-    transition:
-        border-color 0.2s,
-        box-shadow 0.2s;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .historico .campo-filtro input::placeholder {
@@ -382,6 +433,8 @@
     border-color: var(--hosp);
     box-shadow: 0 0 0 3px rgba(0, 140, 255, 0.10);
 }
+
+/* Ações dos filtros */
 
 .historico .acoes-filtro {
     display: flex;
@@ -417,8 +470,9 @@
     background: var(--primaria-escura);
 }
 
-
-/* Registros de dispensação */
+/* ========================================
+   REGISTROS DE DISPENSAÇÃO
+======================================== */
 
 .historico .secao-registros {
     padding: 1.4rem;
@@ -471,8 +525,9 @@
     background: var(--sucesso);
 }
 
-
-/* Tabela */
+/* ========================================
+   TABELA
+======================================== */
 
 .historico .tabela-container {
     width: 100%;
@@ -548,61 +603,462 @@
     text-align: center;
 }
 
+/* ========================================
+   MODAL DE DETALHES
+======================================== */
 
-/* Modal de detalhes */
-
-.historico #modal-dispensacao {
+.historico #modal-dispensacao,
+.historico .modal-detalhes {
     position: fixed;
     inset: 0;
-    width: min(600px, calc(100% - 32px));
+    width: min(650px, calc(100% - 32px));
+    max-width: 650px;
     max-height: 85vh;
     height: fit-content;
     margin: auto;
-    padding: 1.5rem;
+    padding: 0;
     overflow-y: auto;
     background: var(--branco);
     color: var(--tinta);
     border: 1px solid var(--linha);
-    border-radius: 14px;
-    box-shadow: 0 12px 40px rgba(15, 46, 51, 0.18);
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
 }
 
-.historico #modal-dispensacao::backdrop {
-    background: rgba(15, 46, 51, 0.5);
+.historico #modal-dispensacao::backdrop,
+.historico .modal-detalhes::backdrop {
+    background: rgba(15, 30, 40, 0.55);
     backdrop-filter: blur(3px);
 }
 
 .historico .modal-cabecalho {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    padding-bottom: 1rem;
-    margin-bottom: 1.25rem;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 24px;
     border-bottom: 1px solid var(--linha);
 }
 
 .historico .modal-cabecalho h2 {
-    margin: 0;
+    margin: 5px 0;
     color: var(--tinta);
     font-family: var(--fonte-titulo);
-    font-size: 1.1rem;
+    font-size: 1.35rem;
+}
+
+.historico .modal-cabecalho p {
+    margin: 0;
+    color: var(--texto-suave);
+    font-size: 0.9rem;
 }
 
 .historico #btn-fechar-modal {
-    padding: 0.5rem 0.75rem;
-    background: var(--erro-fundo);
-    color: var(--erro);
-    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    padding: 0;
+    background: var(--campo);
+    color: var(--texto-suave);
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    font-size: 1.4rem;
+    cursor: pointer;
 }
 
 .historico #btn-fechar-modal:hover {
-    background: var(--erro);
-    color: var(--branco);
+    background: var(--erro-fundo);
+    color: var(--erro);
+}
+
+/* Conteúdo dos detalhes */
+
+.historico #detalhes-dispensacao {
+    padding: 24px;
+}
+
+.historico .detalhe-identificacao {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 22px;
+    padding: 14px;
+    border-radius: 10px;
+    background: #e0f2f5;
+}
+
+.historico .detalhe-identificacao span,
+.historico .detalhe-item span,
+.historico .detalhe-valor span {
+    color: #64748b;
+    font-size: 0.82rem;
+}
+
+.historico .detalhe-identificacao strong {
+    color: #164e63;
+    font-size: 1.05rem;
+}
+
+.historico .detalhe-grade {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.historico .detalhe-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--linha);
+}
+
+.historico .detalhe-item strong {
+    color: var(--tinta);
+    font-size: 0.94rem;
+    overflow-wrap: anywhere;
+}
+
+.historico .detalhe-produtos {
+    margin-top: 24px;
+}
+
+.historico .detalhe-produtos h3 {
+    margin-bottom: 12px;
+    color: var(--tinta);
+    font-size: 1rem;
+}
+
+.historico .detalhe-produtos ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 20px;
+}
+
+.historico .detalhe-produtos li {
+    color: var(--tinta);
+    font-size: 0.92rem;
+}
+
+.historico .detalhe-valor {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-top: 24px;
+    padding: 18px;
+    border-radius: 10px;
+    background: #e0f2f5;
+}
+
+.historico .detalhe-valor strong {
+    color: #0f766e;
+    font-size: 1.2rem;
 }
 
 
-/* Acessibilidade */
+/* ========================================
+   JANELA DE EXPORTAÇÃO
+======================================== */
+
+.historico #modal-exportacao {
+    position: fixed;
+    inset: 0;
+    width: min(460px, calc(100% - 32px));
+    max-height: 88vh;
+    height: fit-content;
+    margin: auto;
+    padding: 0;
+    overflow-y: auto;
+    background: var(--branco);
+    color: var(--tinta);
+    border: 1px solid var(--linha);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(15, 46, 51, 0.16);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.historico #modal-exportacao[open] {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+@starting-style {
+    .historico #modal-exportacao[open] {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+.historico #modal-exportacao::backdrop {
+    background: rgba(12, 35, 43, 0.45);
+    backdrop-filter: blur(4px);
+}
+
+/* Cabeçalho */
+
+.historico .exportacao-cabecalho {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 24px 24px 18px;
+}
+
+.historico .exportacao-identificacao {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--primaria);
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+}
+
+.historico .exportacao-cabecalho h2 {
+    margin: 0;
+    color: var(--tinta);
+    font-family: var(--fonte-titulo);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+}
+
+.historico .btn-fechar-exportacao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--texto-fraco);
+    border-radius: 8px;
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.historico .btn-fechar-exportacao:hover {
+    background: var(--campo);
+    color: var(--tinta);
+}
+
+/* Resumo */
+
+.historico .exportacao-resumo {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0 24px;
+    padding: 16px;
+    background: var(--campo);
+    border: 1px solid var(--linha);
+    border-radius: 12px;
+}
+
+.historico .resumo-metricas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.historico .resumo-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.historico .resumo-item span,
+.historico .resumo-rotulo {
+    color: var(--texto-suave);
+    font-size: 0.7rem;
+}
+
+.historico .resumo-item strong {
+    color: var(--tinta);
+    font-family: var(--fonte-titulo);
+    font-size: 1.25rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.historico .resumo-filtros {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--linha);
+}
+
+.historico .resumo-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.historico .chip {
+    display: inline-flex;
+    gap: 5px;
+    padding: 4px 10px;
+    background: var(--branco);
+    color: var(--tinta);
+    border: 1px solid var(--linha);
+    border-radius: 50px;
+    font-size: 0.72rem;
+    line-height: 1.4;
+}
+
+.historico .chip b {
+    color: var(--primaria);
+    font-weight: 700;
+}
+
+.historico .chip--vazio {
+    color: var(--texto-suave);
+    border-style: dashed;
+}
+
+/* Opções */
+
+.historico .exportacao-opcoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 18px 24px 8px;
+}
+
+.historico .opcao-exportacao {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    background: var(--branco);
+    color: var(--tinta);
+    border: 1px solid var(--linha);
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.historico .opcao-exportacao:hover:not(:disabled) {
+    background: var(--primaria-clara);
+    border-color: var(--primaria);
+    transform: translateY(-1px);
+}
+
+.historico .opcao-exportacao:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.historico .exportacao-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.historico .exportacao-icone.excel {
+    background: #e8f5ed;
+    color: #16834b;
+}
+
+.historico .exportacao-icone.pdf {
+    background: #fceeee;
+    color: #cf4c4c;
+}
+
+.historico .exportacao-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.historico .exportacao-texto strong {
+    font-size: 0.84rem;
+    font-weight: 800;
+}
+
+.historico .exportacao-texto small {
+    color: var(--texto-suave);
+    font-size: 0.72rem;
+    font-weight: 400;
+}
+
+/* Rodapé */
+
+.historico .exportacao-rodape {
+    padding: 12px 24px 20px;
+}
+
+.historico .exportacao-rodape span {
+    color: var(--texto-fraco);
+    font-size: 0.7rem;
+    line-height: 1.5;
+}
+
+/* Acessibilidade e responsivo */
+
+.historico .opcao-exportacao:focus-visible,
+.historico .btn-fechar-exportacao:focus-visible {
+    outline: 2px solid var(--hosp);
+    outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+    .historico #modal-exportacao {
+        width: calc(100% - 24px);
+    }
+
+    .historico .exportacao-opcoes {
+        grid-template-columns: 1fr;
+    }
+
+    .historico .opcao-exportacao {
+        flex-direction: row;
+        align-items: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .historico #modal-exportacao {
+        transition: none;
+    }
+}
+
+/* ========================================
+   MOVIMENTO REDUZIDO
+======================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .historico #modal-exportacao,
+    .historico #modal-exportacao *,
+    .historico #modal-exportacao *::before,
+    .historico #modal-exportacao *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+}
+
+
+/* ========================================
+   ACESSIBILIDADE
+======================================== */
 
 .historico button:focus-visible,
 .historico input:focus-visible,
@@ -615,7 +1071,9 @@
     outline: none;
 }
 
-/* Responsividade */
+/* ========================================
+   RESPONSIVIDADE
+======================================== */
 
 @media (max-width: 1100px) {
 
@@ -694,6 +1152,18 @@
 
 }
 
+@media (max-width: 520px) {
+
+    .historico .detalhe-grade {
+        grid-template-columns: 1fr;
+    }
+
+    .historico .detalhe-valor {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
 @media (max-width: 450px) {
 
     .historico .indicadores {
@@ -722,7 +1192,9 @@
 
 }
 
-/*  Movimento reduzido */
+/* ========================================
+   MOVIMENTO REDUZIDO
+======================================== */
 
 @media (prefers-reduced-motion: reduce) {
 

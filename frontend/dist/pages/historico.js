@@ -1,961 +1,1154 @@
 "use strict";
 // ============================================================
-// historico.ts - Página "Histórico de Dispensações" (FarmaHosp)
-// Responsável por: pesquisar registros, aplicar filtros avançados,
-// ordenar dispensações por data e valor e atualizar o contador
-// de filtros ativos, calcular os indicadores (KPIs) do mês e exportar
-// o relatório em Excel ou PDF. Os registros vêm do back-end (GET /dispensacoes).
-// ============================================================
-// ---------- 1) Referências aos elementos HTML ----------
-// Modal de filtros
-const modalFiltros = document.querySelector("#modal-filtros");
-// Botões de controle do modal
-const btnAbrirFiltros = document.querySelector("#btn-abrir-filtros");
-const btnFecharFiltros = document.querySelector("#btn-fechar-filtros");
-// Botões de limpeza
-const btnLimparBusca = document.querySelector("#btn-limpar-busca");
-const btnLimparFiltros = document.querySelector("#btn-limpar-filtros");
-// Campo de pesquisa
-const campoBusca = document.querySelector("#busca");
-// Formulário de filtros avançados
-const formFiltros = document.querySelector("#form-filtros");
-// Filtros por data
-const dataEspecifica = document.querySelector("#data-especifica");
-const dataInicial = document.querySelector("#data-inicial");
-const dataFinal = document.querySelector("#data-final");
-// Filtros por características da dispensação
-const filtroAcao = document.querySelector("#filtro-acao");
-const filtroSetor = document.querySelector("#filtro-setor");
-const filtroResponsavel = document.querySelector("#filtro-responsavel");
-// Ordenação dos registros
-const ordenarPor = document.querySelector("#ordenar-por");
-// Filtros por valor
-const valorMinimo = document.querySelector("#valor-minimo");
-const valorMaximo = document.querySelector("#valor-maximo");
-// Corpo da tabela de dispensações
-const tabelaDispensacoes = document.querySelector("#tabela-dispensacoes");
-// Contador de filtros ativos
-const contadorFiltros = document.querySelector("#contador-filtros");
-// ---------- 2) Validação dos elementos HTML ----------
-// Verifica se todos os elementos necessários foram encontrados.
-// Caso algum ID não exista no HTML, interrompe a execução e
-// apresenta uma mensagem de erro no console.
-if (!modalFiltros ||
-    !btnAbrirFiltros ||
-    !btnFecharFiltros ||
-    !btnLimparBusca ||
-    !btnLimparFiltros ||
-    !campoBusca ||
-    !formFiltros ||
-    !dataEspecifica ||
-    !dataInicial ||
-    !dataFinal ||
-    !filtroAcao ||
-    !filtroSetor ||
-    !filtroResponsavel ||
-    !ordenarPor ||
-    !valorMinimo ||
-    !valorMaximo ||
-    !tabelaDispensacoes ||
-    !contadorFiltros) {
-    throw new Error("Um ou mais elementos HTML não foram encontrados. Verifique os IDs.");
-}
-// ---------- 3) Organização dos elementos ----------
-// Agrupa as referências em um único objeto.
-// Facilita o acesso aos elementos durante a execução
-// das funções de pesquisa, filtragem e ordenação.
-const elementos = {
-    modalFiltros,
-    btnAbrirFiltros,
-    btnFecharFiltros,
-    btnLimparBusca,
-    btnLimparFiltros,
-    campoBusca,
-    formFiltros,
-    dataEspecifica,
-    dataInicial,
-    dataFinal,
-    filtroAcao,
-    filtroSetor,
-    filtroResponsavel,
-    ordenarPor,
-    valorMinimo,
-    valorMaximo,
-    tabelaDispensacoes,
-    contadorFiltros
-};
-// ---------- 4) Conversão de valores monetários ----------
-// Converte valores monetários em números.
-// Remove símbolos de moeda e separadores de milhar,
-// substituindo a vírgula decimal por ponto.
+// HISTORICO.TS - FARMAHOSP
+// Histórico de dispensações com dados reais da API
 //
-// Exemplo:
-// "R$ 1.250,50" -> 1250.50
-function converterValor(valor) {
-    const valorLimpo = valor
-        .replace(/[^\d,.-]/g, "")
-        .replace(/\./g, "")
-        .replace(",", ".");
-    const numero = Number(valorLimpo);
-    // Evita retornar valores inválidos.
+// Funcionalidades:
+// - Consulta à API de dispensações e prescrições
+// - Associação entre dispensações e prescrições
+// - Indicadores do mês atual
+// - Pesquisa e filtros
+// - Ordenação
+// - Modal de visualização dos detalhes
+// - Exportação para Excel e PDF
+// - Menu do usuário
+// - Atualização automática ao voltar para a página
+// ============================================================
+// CONFIGURAÇÕES
+const HIST_API_BASE = "https://farmahosp-bh74.onrender.com";
+const URL_DISPENSACOES = `${HIST_API_BASE}/dispensacoes`;
+const URL_PRESCRICOES = `${HIST_API_BASE}/prescricoes`;
+// ELEMENTOS HTML
+function obterElemento(seletor) {
+    return document.querySelector(seletor);
+}
+// Tabela e pesquisa.
+const tabelaDispensacoes = obterElemento("#tabela-dispensacoes");
+const campoBusca = obterElemento("#busca");
+const btnLimparBusca = obterElemento("#btn-limpar-busca");
+const btnExportar = obterElemento("#btn-exportar");
+const quantidadeRegistros = obterElemento("#quantidade-registros");
+// Indicadores.
+const cardTotalDispensacoes = obterElemento("#total-dispensacoes");
+const cardValorMovimentado = obterElemento("#valor-movimentado");
+const cardMediaDispensacao = obterElemento("#media-dispensacao");
+const cardSetorMaiorSaida = obterElemento("#setor-maior-saida");
+// Modal de filtros.
+const modalFiltros = obterElemento("#modal-filtros");
+const btnAbrirFiltros = obterElemento("#btn-abrir-filtros");
+const btnFecharFiltros = obterElemento("#btn-fechar-filtros");
+const formFiltros = obterElemento("#form-filtros");
+const contadorFiltros = obterElemento("#contador-filtros");
+const btnLimparFiltros = obterElemento("#btn-limpar-filtros");
+const btnAplicarFiltros = obterElemento("#btn-aplicar-filtros");
+// Campos dos filtros.
+const dataEspecifica = obterElemento("#data-especifica");
+const dataInicial = obterElemento("#data-inicial");
+const dataFinal = obterElemento("#data-final");
+const filtroAcao = obterElemento("#filtro-acao");
+const filtroSetor = obterElemento("#filtro-setor");
+const filtroResponsavel = obterElemento("#filtro-responsavel");
+const ordenarPor = obterElemento("#ordenar-por");
+const valorMinimo = obterElemento("#valor-minimo");
+const valorMaximo = obterElemento("#valor-maximo");
+// Modal de detalhes.
+const modalDispensacao = obterElemento("#modal-dispensacao");
+const detalhesDispensacao = obterElemento("#detalhes-dispensacao");
+const btnFecharModal = obterElemento("#btn-fechar-modal");
+// Menu do usuário.
+const menuUsuario = obterElemento(".menu-usuario__dropdown");
+const btnSair = obterElemento("#btn-sair");
+// Modal de exportação.
+const modalExportacao = obterElemento("#modal-exportacao");
+const btnFecharExportacao = obterElemento("#btn-fechar-exportacao");
+const btnExportarExcel = obterElemento("#btn-exportar-excel");
+const btnExportarPdf = obterElemento("#btn-exportar-pdf");
+const exportacaoTotalRegistros = obterElemento("#exportacao-total-registros");
+const exportacaoValorTotal = obterElemento("#exportacao-valor-total");
+const exportacaoFiltrosAplicados = obterElemento("#exportacao-filtros-aplicados");
+//  VARIÁVEIS
+let dispensacoes = [];
+let carregandoHistorico = false;
+let ultimaAtualizacao = 0;
+//  FUNÇÕES AUXILIARES
+// Impede que textos da API sejam interpretados como HTML.
+function escaparHTML(valor) {
+    return String(valor ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+// Converte valores numéricos recebidos da API.
+function converterNumero(valor) {
+    if (typeof valor === "number") {
+        return Number.isFinite(valor) ? valor : 0;
+    }
+    if (valor === undefined || valor === null || valor === "") {
+        return 0;
+    }
+    const texto = String(valor).trim();
+    // Trata valores no formato brasileiro: 1.234,56.
+    if (texto.includes(",")) {
+        const normalizado = texto
+            .replace(/\./g, "")
+            .replace(",", ".");
+        const numero = Number(normalizado);
+        return Number.isFinite(numero) ? numero : 0;
+    }
+    const numero = Number(texto);
     return Number.isFinite(numero) ? numero : 0;
 }
-// ---------- 5) Controle do modal de filtros ----------
-// Abre o modal ao clicar no botão de filtros.
-elementos.btnAbrirFiltros.addEventListener("click", () => {
-    elementos.modalFiltros.showModal();
-});
-// Fecha o modal ao clicar no botão de fechar.
-elementos.btnFecharFiltros.addEventListener("click", () => {
-    elementos.modalFiltros.close();
-});
-// Fecha o modal quando o usuário clica fora de seu conteúdo.
-// O fechamento acontece apenas quando o próprio dialog
-// é o elemento que recebeu o clique.
-elementos.modalFiltros.addEventListener("click", (event) => {
-    if (event.target === elementos.modalFiltros) {
-        elementos.modalFiltros.close();
-    }
-});
-// ---------- 6) Contador de filtros ativos ----------
-// Identifica quantos filtros avançados estão preenchidos.
-// Atualiza o número exibido no contador e controla sua visibilidade.
-function atualizarContadorFiltros() {
-    // Reúne os valores dos filtros disponíveis.
-    const filtrosAtivos = [
-        elementos.dataEspecifica.value,
-        elementos.dataInicial.value,
-        elementos.dataFinal.value,
-        elementos.filtroAcao.value,
-        elementos.filtroSetor.value,
-        elementos.filtroResponsavel.value,
-        elementos.valorMinimo.value,
-        elementos.valorMaximo.value
-    ].filter(valor => valor !== "").length;
-    // Atualiza o número de filtros ativos.
-    elementos.contadorFiltros.textContent = String(filtrosAtivos);
-    // Exibe o contador somente quando existe algum filtro preenchido.
-    elementos.contadorFiltros.style.display =
-        filtrosAtivos > 0 ? "inline-flex" : "none";
-}
-// ---------- 7) Ordenação dos registros ----------
-// Organiza as dispensações conforme o critério selecionado.
-// A ordenação pode considerar data, valor ou ordem original.
-function ordenarRegistros() {
-    // Converte as linhas da tabela em um array.
-    const registros = Array.from(elementos.tabelaDispensacoes.rows);
-    // Obtém o critério escolhido pelo usuário.
-    const criterio = elementos.ordenarPor.value;
-    // Salva a posição original de cada registro.
-    // Isso permite restaurar a ordem inicial posteriormente.
-    registros.forEach((registro, indice) => {
-        if (registro.dataset.ordemOriginal === undefined) {
-            registro.dataset.ordemOriginal = String(indice);
-        }
-    });
-    // Compara os registros conforme o critério selecionado.
-    registros.sort((a, b) => {
-        // Obtém as datas armazenadas nos atributos data-*.
-        const dataA = a.dataset.dataHora ?? "";
-        const dataB = b.dataset.dataHora ?? "";
-        // Converte os valores monetários para números.
-        const valorA = converterValor(a.dataset.valor ?? "0");
-        const valorB = converterValor(b.dataset.valor ?? "0");
-        switch (criterio) {
-            // Mais recentes primeiro.
-            case "data-recente":
-                return dataB.localeCompare(dataA);
-            // Mais antigas primeiro.
-            case "data-antiga":
-                return dataA.localeCompare(dataB);
-            // Maior valor primeiro.
-            case "valor-maior":
-                return valorB - valorA;
-            // Menor valor primeiro.
-            case "valor-menor":
-                return valorA - valorB;
-            // Restaura a ordem original.
-            default:
-                return Number(a.dataset.ordemOriginal) -
-                    Number(b.dataset.ordemOriginal);
-        }
-    });
-    // Reorganiza as linhas da tabela conforme a nova ordem.
-    registros.forEach(registro => {
-        elementos.tabelaDispensacoes.appendChild(registro);
-    });
-}
-// ---------- 8) Aplicação da pesquisa e dos filtros ----------
-// Analisa cada registro da tabela e verifica se ele corresponde
-// simultaneamente à pesquisa e aos filtros selecionados.
-//
-// Os registros que não atendem aos critérios são ocultados,
-// sem serem removidos da tabela.
-function aplicarFiltros() {
-    // Texto digitado na barra de pesquisa.
-    const pesquisa = elementos.campoBusca.value
-        .trim()
-        .toLocaleLowerCase("pt-BR");
-    // Obtém os critérios de data.
-    const dataExata = elementos.dataEspecifica.value;
-    const inicio = elementos.dataInicial.value;
-    const fim = elementos.dataFinal.value;
-    // Obtém os critérios de classificação.
-    const acao = elementos.filtroAcao.value;
-    const setor = elementos.filtroSetor.value;
-    const responsavel = elementos.filtroResponsavel.value;
-    // Converte os valores mínimo e máximo.
-    // Quando não estão preenchidos, utiliza null.
-    const minimo = elementos.valorMinimo.value
-        ? Number(elementos.valorMinimo.value)
-        : null;
-    const maximo = elementos.valorMaximo.value
-        ? Number(elementos.valorMaximo.value)
-        : null;
-    // Percorre todas as linhas da tabela.
-    const registros = elementos.tabelaDispensacoes.rows;
-    for (const registro of registros) {
-        // Obtém as informações armazenadas na linha.
-        const texto = `${registro.textContent ?? ""} ${registro.dataset.busca ?? ""}`
-            .toLocaleLowerCase("pt-BR");
-        const data = registro.dataset.data ?? "";
-        const acaoRegistro = registro.dataset.acao ?? "";
-        const setorRegistro = registro.dataset.setor ?? "";
-        const responsavelRegistro = registro.dataset.responsavel ?? "";
-        // Obtém o valor monetário do registro.
-        const valorRegistro = converterValor(registro.dataset.valor ?? "0");
-        // Verifica se o registro corresponde a cada critério.
-        const correspondePesquisa = texto.includes(pesquisa);
-        const correspondeDataExata = !dataExata || data === dataExata;
-        const correspondeInicio = !inicio || data >= inicio;
-        const correspondeFim = !fim || data <= fim;
-        const correspondeAcao = !acao || acaoRegistro === acao;
-        const correspondeSetor = !setor || setorRegistro === setor;
-        const correspondeResponsavel = !responsavel || responsavelRegistro === responsavel;
-        const correspondeMinimo = minimo === null || valorRegistro >= minimo;
-        const correspondeMaximo = maximo === null || valorRegistro <= maximo;
-        // O registro precisa atender a todos os critérios
-        // para permanecer visível na tabela.
-        const correspondeTodosFiltros = correspondePesquisa &&
-            correspondeDataExata &&
-            correspondeInicio &&
-            correspondeFim &&
-            correspondeAcao &&
-            correspondeSetor &&
-            correspondeResponsavel &&
-            correspondeMinimo &&
-            correspondeMaximo;
-        // Oculta os registros que não correspondem aos filtros.
-        registro.hidden = !correspondeTodosFiltros;
-    }
-    // Atualiza a ordem dos registros, o contador de filtros e a quantidade exibida.
-    ordenarRegistros();
-    atualizarContadorFiltros();
-    atualizarQuantidadeVisivel();
-}
-// ---------- 9) Pesquisa em tempo real ----------
-// Aplica os filtros automaticamente enquanto o usuário digita.
-// Também controla a visibilidade do botão de limpar pesquisa.
-elementos.campoBusca.addEventListener("input", () => {
-    aplicarFiltros();
-    elementos.btnLimparBusca.style.display =
-        elementos.campoBusca.value.length > 0
-            ? "block"
-            : "none";
-});
-// ---------- 10) Limpeza da pesquisa ----------
-// Apaga o texto digitado na barra de pesquisa.
-// Em seguida, reaplica os filtros para atualizar a tabela.
-elementos.btnLimparBusca.addEventListener("click", () => {
-    elementos.campoBusca.value = "";
-    // Esconde o botão de limpar pesquisa.
-    elementos.btnLimparBusca.style.display = "none";
-    // Atualiza os registros exibidos.
-    aplicarFiltros();
-});
-// ---------- 11) Validação e aplicação dos filtros avançados ----------
-// Executa quando o formulário de filtros é enviado.
-// Antes de aplicar os critérios, verifica se as datas
-// e os valores monetários foram preenchidos corretamente.
-elementos.formFiltros.addEventListener("submit", (event) => {
-    // Impede o envio tradicional do formulário.
-    event.preventDefault();
-    // Validação do intervalo de datas.
-    // A data inicial não pode ser posterior à data final.
-    if (elementos.dataInicial.value &&
-        elementos.dataFinal.value &&
-        elementos.dataInicial.value > elementos.dataFinal.value) {
-        // Apresenta uma mensagem de validação no campo.
-        elementos.dataFinal.setCustomValidity("A data final deve ser posterior à data inicial.");
-        elementos.dataFinal.reportValidity();
-        // Remove a mensagem personalizada após apresentá-la.
-        elementos.dataFinal.setCustomValidity("");
-        return;
-    }
-    // Validação do intervalo de valores.
-    // O valor mínimo não pode ser maior que o valor máximo.
-    if (elementos.valorMinimo.value &&
-        elementos.valorMaximo.value &&
-        Number(elementos.valorMinimo.value) >
-            Number(elementos.valorMaximo.value)) {
-        // Apresenta uma mensagem de validação no campo.
-        elementos.valorMaximo.setCustomValidity("O valor máximo deve ser maior que o valor mínimo.");
-        elementos.valorMaximo.reportValidity();
-        // Remove a mensagem personalizada após apresentá-la.
-        elementos.valorMaximo.setCustomValidity("");
-        return;
-    }
-    // Aplica os filtros após todas as validações.
-    aplicarFiltros();
-    // Fecha o modal após a aplicação.
-    elementos.modalFiltros.close();
-});
-// ---------- 12) Limpeza dos filtros avançados ----------
-// Restaura todos os campos de filtragem para seus valores iniciais.
-// Depois, atualiza a tabela para exibir os registros novamente.
-elementos.btnLimparFiltros.addEventListener("click", () => {
-    // Limpa os filtros de data.
-    elementos.dataEspecifica.value = "";
-    elementos.dataInicial.value = "";
-    elementos.dataFinal.value = "";
-    // Limpa os filtros de classificação.
-    elementos.filtroAcao.value = "";
-    elementos.filtroSetor.value = "";
-    elementos.filtroResponsavel.value = "";
-    // Restaura a ordenação original.
-    elementos.ordenarPor.value = "";
-    // Limpa os valores monetários.
-    elementos.valorMinimo.value = "";
-    elementos.valorMaximo.value = "";
-    // Reaplica os critérios sem os filtros anteriores.
-    aplicarFiltros();
-});
-// ---------- 13) Dados do back-end (GET /dispensacoes) ----------
-const HIST_API_BASE = "https://farmahosp-bh74.onrender.com";
-// Nomes dos setores enviados pelo back-end (enum SetorEnfermaria)
-const HIST_NOMES_SETOR = {
-    UTI_ADULTO: "UTI Adulto",
-    CLINICA_MEDICA: "Clínica Médica",
-    EMFERMARIA: "Enfermaria",
-    ENFERMARIA: "Enfermaria"
-};
-const tabela = document.querySelector("#tabela-dispensacoes");
-const quantidadeRegistros = document.querySelector("#quantidade-registros");
-// Lista usada pelo botão "Visualizar"
-let dispensacoesCarregadas = [];
-// Formata os valores para Real brasileiro
+// Formata valores em reais.
 function formatarMoeda(valor) {
     return valor.toLocaleString("pt-BR", {
         style: "currency",
         currency: "BRL"
     });
 }
-// Formata a data e o horário ("2026-12-04T09:35:00" -> "04/12/2026 09:35")
+// Formata datas.
 function formatarData(data) {
-    const data_ = new Date(data);
-    if (Number.isNaN(data_.getTime()))
-        return "—";
-    return data_.toLocaleString("pt-BR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
+    return data.toLocaleDateString("pt-BR");
+}
+// Formata horários.
+function formatarHorario(data) {
+    return data.toLocaleTimeString("pt-BR", {
         hour: "2-digit",
         minute: "2-digit"
     });
 }
-// "04/12/2026, 09:35:00" (formato do back-end) -> "2026-12-04T09:35:00"
-function converterDataDoBackend(texto) {
-    const partes = /^(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2}):(\d{2}):(\d{2})$/.exec(texto.trim());
-    if (!partes)
-        return "";
-    const [, dia, mes, ano, hora, minuto, segundo] = partes;
-    return `${ano}-${mes}-${dia}T${hora}:${minuto}:${segundo}`;
-}
-// Junta as linhas do back-end (uma por item) em uma dispensação cada
-function agruparDispensacoes(linhas, prescricoes) {
-    const porId = new Map();
-    linhas.forEach((linha) => {
-        let dispensacao = porId.get(linha.dispensacao_id);
-        if (!dispensacao) {
-            const prescricao = prescricoes.get(Number(linha.prescricao_id));
-            dispensacao = {
-                id: Number(linha.dispensacao_id),
-                prescricaoId: Number(linha.prescricao_id),
-                setor: prescricao?.setor ?? "—",
-                leito: `Leito ${String(linha.leito_id).padStart(2, "0")}`,
-                paciente: prescricao?.paciente ?? "—",
-                itens: [],
-                valorTotal: Number(linha.valor_total) || 0,
-                dataHora: converterDataDoBackend(String(linha.data_hora ?? "")),
-                responsavel: linha.funcionario_nome,
-                matricula: linha.funcionario_matricula,
-                acao: "dispensacao"
-            };
-            porId.set(linha.dispensacao_id, dispensacao);
-        }
-        dispensacao.itens.push({
-            nome: linha.medicamento_nome,
-            quantidade: Number(linha.quantidade) || 0,
-            precoUnitario: Number(linha.preco_unitario) || 0
-        });
-    });
-    // O back-end já envia do mais recente para o mais antigo
-    return Array.from(porId.values());
-}
-// Cria uma célula de tabela com texto (textContent: nada do back-end é interpretado como HTML)
-function criarCelula(texto, pequeno, forte = false) {
-    const td = document.createElement("td");
-    if (forte) {
-        const strong = document.createElement("strong");
-        strong.textContent = texto;
-        td.appendChild(strong);
+// Converte datas recebidas da API.
+function converterDataDoBackend(valor) {
+    if (!valor) {
+        return new Date(0);
     }
-    else {
-        td.append(texto);
+    // Primeiro tenta interpretar datas ISO.
+    const dataISO = new Date(valor);
+    if (!Number.isNaN(dataISO.getTime())) {
+        return dataISO;
     }
-    if (pequeno) {
-        const small = document.createElement("small");
-        small.textContent = pequeno;
-        td.appendChild(small);
+    // Trata o formato DD/MM/YYYY, HH:MM:SS.
+    const correspondencia = valor.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:,\s*(\d{2}):(\d{2}):(\d{2}))?$/);
+    if (correspondencia) {
+        const dia = Number(correspondencia[1]);
+        const mes = Number(correspondencia[2]) - 1;
+        const ano = Number(correspondencia[3]);
+        const hora = Number(correspondencia[4] ?? 0);
+        const minuto = Number(correspondencia[5] ?? 0);
+        const segundo = Number(correspondencia[6] ?? 0);
+        return new Date(ano, mes, dia, hora, minuto, segundo);
     }
-    return td;
+    return new Date(0);
 }
-// Código exibido da dispensação: "DSP-2026-001"
-function codigoDaDispensacao(registro) {
-    const ano = registro.dataHora.slice(0, 4) || "----";
-    return `DSP-${ano}-${String(registro.id).padStart(3, "0")}`;
-}
-// Insere os registros na tabela
-function renderizarTabela(registros) {
-    if (!tabela || !quantidadeRegistros)
-        return;
-    tabela.innerHTML = "";
-    registros.forEach((registro) => {
-        const linha = document.createElement("tr");
-        // Dados lidos pelos filtros, pela ordenação, pela pesquisa e pela exportação
-        linha.dataset.id = String(registro.id);
-        linha.dataset.data = registro.dataHora.slice(0, 10);
-        linha.dataset.dataHora = registro.dataHora;
-        linha.dataset.acao = registro.acao;
-        linha.dataset.setor = registro.setor;
-        linha.dataset.responsavel = registro.responsavel;
-        linha.dataset.valor = formatarMoeda(registro.valorTotal);
-        linha.dataset.busca = [
-            registro.paciente,
-            registro.matricula,
-            `prescrição ${registro.prescricaoId}`,
-            ...registro.itens.map((item) => item.nome)
-        ].join(" ");
-        const quantidadeItens = new Set(registro.itens.map((item) => item.nome.trim().toLowerCase())).size;
-        const botao = document.createElement("button");
-        botao.type = "button";
-        botao.className = "btn-detalhes";
-        botao.dataset.id = String(registro.id);
-        botao.textContent = "Visualizar";
-        const celulaBotao = document.createElement("td");
-        celulaBotao.appendChild(botao);
-        linha.append(criarCelula(codigoDaDispensacao(registro), undefined, true), criarCelula(registro.setor, registro.leito), criarCelula(`${quantidadeItens} ${quantidadeItens === 1 ? "item" : "itens"}`), criarCelula(formatarMoeda(registro.valorTotal), undefined, true), criarCelula(formatarData(registro.dataHora)), criarCelula(registro.responsavel, registro.matricula), celulaBotao);
-        tabela.appendChild(linha);
-    });
-}
-// Mostra quantos registros estão visíveis (depois da pesquisa e dos filtros)
-function atualizarQuantidadeVisivel() {
-    if (!tabela || !quantidadeRegistros)
-        return;
-    const visiveis = Array.from(tabela.rows).filter((linha) => !linha.hidden).length;
-    quantidadeRegistros.textContent =
-        `${visiveis} ${visiveis === 1 ? "registro encontrado" : "registros encontrados"}`;
-}
-// Troca as opções de um filtro (mantém a primeira, "Todos") pelas que existem nos dados do back-end
-function preencherFiltro(select, opcoes) {
-    const valorAtual = select.value;
-    while (select.options.length > 1) {
-        select.remove(1);
+// Converte o nome do setor.
+function formatarSetor(setor) {
+    if (!setor) {
+        return "Não informado";
     }
-    opcoes.forEach((opcao) => {
-        select.add(new Option(opcao.texto, opcao.valor));
-    });
-    // Mantém a seleção se ela ainda existe
-    select.value = opcoes.some((opcao) => opcao.valor === valorAtual) ? valorAtual : "";
+    const setores = {
+        UTI_ADULTO: "UTI Adulto",
+        CLINICA_MEDICA: "Clínica Médica",
+        ENFERMARIA: "Enfermaria",
+        EMFERMARIA: "Enfermaria"
+    };
+    const chave = setor.trim().toUpperCase();
+    return setores[chave] ?? setor.replace(/_/g, " ");
 }
-// Preenche os filtros "Ação", "Setor" e "Responsável" com o que realmente existe no histórico
-function preencherFiltrosComDados(registros) {
-    preencherFiltro(elementos.filtroAcao, [{ valor: "dispensacao", texto: "Dispensação" }]);
-    const setores = Array.from(new Set(registros.map((r) => r.setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    preencherFiltro(elementos.filtroSetor, setores.map((setor) => ({ valor: setor, texto: setor })));
-    const responsaveis = Array.from(new Set(registros.map((r) => r.responsavel))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    preencherFiltro(elementos.filtroResponsavel, responsaveis.map((nome) => ({ valor: nome, texto: nome })));
+// Converte o identificador do leito para texto.
+function formatarLeito(leitoId) {
+    return leitoId ? String(leitoId) : "—";
 }
-// Busca no back-end: histórico de dispensações + prescrições (para saber setor e paciente)
+// Retorna uma data no formato YYYY-MM-DD.
+function obterDataISO(data) {
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
+    return `${ano}-${mes}-${dia}`;
+}
+// CONSULTA À API
+async function buscarDadosAPI(url) {
+    const resposta = await fetch(url);
+    if (!resposta.ok) {
+        throw new Error(`Erro ao consultar ${url}: ${resposta.status}`);
+    }
+    const dados = await resposta.json();
+    // A API pode retornar uma lista diretamente.
+    if (Array.isArray(dados)) {
+        return dados;
+    }
+    // Também aceita respostas no formato { data: [...] }.
+    if (dados &&
+        typeof dados === "object" &&
+        "data" in dados &&
+        Array.isArray(dados.data)) {
+        return dados.data;
+    }
+    throw new Error("A API retornou um formato de dados inesperado.");
+}
+// CARREGAMENTO DO HISTÓRICO
 async function carregarHistorico() {
-    if (!tabela || !quantidadeRegistros)
+    // Evita consultas simultâneas.
+    if (carregandoHistorico) {
         return;
+    }
+    if (!tabelaDispensacoes) {
+        console.error("Tabela de dispensações não encontrada.");
+        return;
+    }
+    carregandoHistorico = true;
+    mostrarMensagemTabela("Carregando dispensações...");
     try {
-        const [respostaHistorico, respostaPrescricoes] = await Promise.all([
-            fetch(`${HIST_API_BASE}/dispensacoes`),
-            fetch(`${HIST_API_BASE}/prescricoes`)
-        ]);
-        if (!respostaHistorico.ok) {
-            throw new Error(`Falha ao listar dispensações (status ${respostaHistorico.status}).`);
+        // Consulta obrigatória: dispensações realizadas.
+        const dadosDispensacoes = await buscarDadosAPI(URL_DISPENSACOES);
+        // Consulta complementar: informações das prescrições.
+        let dadosPrescricoes = [];
+        try {
+            dadosPrescricoes =
+                await buscarDadosAPI(URL_PRESCRICOES);
         }
-        const linhas = (await respostaHistorico.json());
-        // Se a lista de prescrições falhar, o histórico aparece mesmo assim (setor e paciente ficam como "—")
-        const prescricoes = new Map();
-        if (respostaPrescricoes.ok) {
-            const lista = (await respostaPrescricoes.json());
-            lista.forEach((p) => {
-                const codigoSetor = String(p.setor ?? "").trim().toUpperCase();
-                prescricoes.set(Number(p.id), {
-                    setor: HIST_NOMES_SETOR[codigoSetor] ?? (codigoSetor || "—"),
-                    paciente: String(p.paciente ?? "").trim() || "—"
-                });
+        catch (erro) {
+            console.warn("Não foi possível consultar as prescrições:", erro);
+        }
+        // Cria um mapa para encontrar rapidamente uma prescrição pelo ID.
+        const mapaPrescricoes = new Map();
+        dadosPrescricoes.forEach((prescricao) => {
+            const id = Number(prescricao.id);
+            if (!id) {
+                return;
+            }
+            mapaPrescricoes.set(id, {
+                setor: formatarSetor(prescricao.setor),
+                paciente: prescricao.paciente ?? "Não informado"
             });
-        }
-        dispensacoesCarregadas = agruparDispensacoes(Array.isArray(linhas) ? linhas : [], prescricoes);
-        renderizarTabela(dispensacoesCarregadas);
-        preencherFiltrosComDados(dispensacoesCarregadas);
-        atualizarKpis(dispensacoesCarregadas);
-        // Reaplica pesquisa, filtros e ordenação escolhidos pelo usuário
+        });
+        // Converte os dados recebidos para o formato da página.
+        dispensacoes = agruparDispensacoes(dadosDispensacoes, mapaPrescricoes);
+        // Atualiza os elementos da página.
+        preencherFiltros();
         aplicarFiltros();
+        atualizarIndicadoresMensais();
+        ultimaAtualizacao = Date.now();
     }
     catch (erro) {
-        console.error(erro);
-        tabela.innerHTML = "";
-        mostrarKpisIndisponiveis();
-        quantidadeRegistros.textContent =
-            "Não foi possível carregar o histórico. Verifique a conexão e recarregue a página.";
+        console.error("Erro ao carregar histórico:", erro);
+        mostrarMensagemTabela("Não foi possível carregar o histórico. Verifique a conexão com a API.");
+        dispensacoes = [];
+        atualizarQuantidadeRegistros(0);
+        atualizarIndicadoresMensais();
+    }
+    finally {
+        carregandoHistorico = false;
     }
 }
-// ---------- 14) Botão "Visualizar": detalhes da dispensação ----------
-// Janela criada pelo próprio código (não depende do HTML)
-const janelaDetalhes = document.createElement("dialog");
-janelaDetalhes.style.padding = "1.25rem";
-janelaDetalhes.style.maxWidth = "min(640px, 92vw)";
-document.body.appendChild(janelaDetalhes);
-janelaDetalhes.addEventListener("click", (event) => {
-    if (event.target === janelaDetalhes)
-        janelaDetalhes.close();
-});
-function mostrarDetalhes(registro) {
-    janelaDetalhes.innerHTML = "";
-    const titulo = document.createElement("h2");
-    titulo.textContent = `Dispensação ${codigoDaDispensacao(registro)}`;
-    const resumo = document.createElement("p");
-    resumo.textContent =
-        `${registro.setor} · ${registro.leito} · Paciente: ${registro.paciente} · ` +
-            `${formatarData(registro.dataHora)} · Responsável: ${registro.responsavel} (${registro.matricula}) · ` +
-            `Prescrição nº ${registro.prescricaoId}`;
-    const tabelaItens = document.createElement("table");
-    tabelaItens.style.width = "100%";
-    const cabecalho = tabelaItens.createTHead().insertRow();
-    ["Medicamento", "Qtd.", "Preço unit.", "Subtotal"].forEach((rotulo) => {
-        const th = document.createElement("th");
-        th.textContent = rotulo;
-        th.style.textAlign = "left";
-        cabecalho.appendChild(th);
+// RELACIONAMENTO DAS DISPENSAÇÕES E PRESCRIÇÕES
+function agruparDispensacoes(dados, prescricoes) {
+    return dados.map((registro) => {
+        // O prescricao_id da dispensação corresponde ao id da prescrição.
+        const prescricaoId = Number(registro.prescricao_id);
+        // Busca paciente e setor da prescrição correspondente.
+        const infoPrescricao = prescricoes.get(prescricaoId);
+        // Converte os medicamentos da dispensação.
+        const itens = (registro.medicamentos ?? []).map((medicamento) => {
+            const quantidade = converterNumero(medicamento.quantidade);
+            const precoUnitario = converterNumero(medicamento.preco_unitario);
+            return {
+                medicamento: medicamento.medicamento_nome ??
+                    "Medicamento não informado",
+                lote: medicamento.lote ?? "Não informado",
+                quantidade,
+                precoUnitario,
+                subtotal: quantidade * precoUnitario
+            };
+        });
+        // Utiliza o valor total informado pelo back-end.
+        const valorTotal = converterNumero(registro.valor_total);
+        return {
+            id: Number(registro.dispensacao_id),
+            prescricaoId,
+            dataHora: converterDataDoBackend(registro.data_hora),
+            setor: infoPrescricao?.setor ?? "Não informado",
+            leito: formatarLeito(Number(registro.leito_id)),
+            paciente: infoPrescricao?.paciente ?? "Não informado",
+            responsavel: registro.funcionario_nome ?? "Não informado",
+            matricula: registro.funcionario_matricula ?? "—",
+            tipoMovimentacao: "Dispensação",
+            itens,
+            quantidadeItens: itens.length,
+            valorTotal
+        };
+    }).sort((a, b) => {
+        // Mais recentes primeiro.
+        return b.dataHora.getTime() - a.dataHora.getTime();
     });
-    const corpo = tabelaItens.createTBody();
-    registro.itens.forEach((item) => {
-        const linha = corpo.insertRow();
-        linha.insertCell().textContent = item.nome;
-        linha.insertCell().textContent = String(item.quantidade);
-        linha.insertCell().textContent = formatarMoeda(item.precoUnitario);
-        linha.insertCell().textContent = formatarMoeda(item.quantidade * item.precoUnitario);
-    });
-    const total = document.createElement("p");
-    const forte = document.createElement("strong");
-    forte.textContent = `Total: ${formatarMoeda(registro.valorTotal)}`;
-    total.appendChild(forte);
-    const fechar = document.createElement("button");
-    fechar.type = "button";
-    fechar.textContent = "Fechar";
-    fechar.addEventListener("click", () => janelaDetalhes.close());
-    janelaDetalhes.append(titulo, resumo, tabelaItens, total, fechar);
-    janelaDetalhes.showModal();
 }
-elementos.tabelaDispensacoes.addEventListener("click", (event) => {
-    const botao = event.target.closest(".btn-detalhes");
-    if (!botao)
+// MENSAGENS DA TABELA
+function mostrarMensagemTabela(mensagem) {
+    const corpo = tabelaDispensacoes?.tBodies[0];
+    if (!corpo) {
         return;
-    const registro = dispensacoesCarregadas.find((r) => String(r.id) === botao.dataset.id);
-    if (registro)
-        mostrarDetalhes(registro);
-});
-// ---------- 15) Indicadores (KPIs) ----------
-// Cartões do topo da página.
-// Os três primeiros indicadores consideram apenas o MÊS ATUAL e
-// não mudam com a pesquisa/filtros (o rótulo diz "no mês").
-const kpiTotal = document.querySelector("#total-dispensacoes");
-const kpiValor = document.querySelector("#valor-movimentado");
-const kpiMedia = document.querySelector("#media-dispensacao");
-const kpiSetor = document.querySelector("#setor-maior-saida");
-// Calcula os indicadores de uma lista de dispensações.
-// Também é usada no relatório exportado (aí, só com os registros filtrados).
-function calcularResumo(registros) {
-    const total = registros.length;
-    const valorTotal = registros.reduce((soma, r) => soma + r.valorTotal, 0);
-    // Soma o valor movimentado por setor (ignora registros sem setor "—")
-    const valorPorSetor = new Map();
-    registros.forEach((r) => {
-        if (r.setor === "—")
-            return;
-        valorPorSetor.set(r.setor, (valorPorSetor.get(r.setor) ?? 0) + r.valorTotal);
+    }
+    corpo.innerHTML = `
+        <tr>
+            <td colspan="8" class="mensagem-tabela">
+                ${escaparHTML(mensagem)}
+            </td>
+        </tr>
+    `;
+}
+// RENDERIZAÇÃO DA TABELA
+function renderizarTabela(registros) {
+    const corpo = tabelaDispensacoes?.tBodies[0];
+    if (!corpo) {
+        return;
+    }
+    if (registros.length === 0) {
+        mostrarMensagemTabela("Nenhuma dispensação encontrada.");
+        atualizarQuantidadeRegistros(0);
+        return;
+    }
+    corpo.innerHTML = registros.map((registro) => {
+        const busca = [
+            registro.id,
+            registro.prescricaoId,
+            registro.setor,
+            registro.leito,
+            registro.paciente,
+            registro.responsavel,
+            registro.matricula,
+            ...registro.itens.map((item) => item.medicamento)
+        ].join(" ").toLowerCase();
+        return `
+            <tr
+                data-id="${registro.id}"
+                data-data="${obterDataISO(registro.dataHora)}"
+                data-valor="${registro.valorTotal}"
+                data-setor="${escaparHTML(registro.setor)}"
+                data-responsavel="${escaparHTML(registro.responsavel)}"
+                data-acao="dispensacao"
+                data-busca="${escaparHTML(busca)}"
+            >
+
+                <td>
+                    #${registro.id}
+                </td>
+
+                <td>
+                    ${escaparHTML(registro.setor)}
+                </td>
+
+                <td>
+                    ${escaparHTML(registro.leito)}
+                </td>
+
+                <td>
+                    <span class="quantidade-itens">
+                        ${registro.quantidadeItens}
+                    </span>
+
+                    ${registro.quantidadeItens === 1
+            ? "medicamento"
+            : "medicamentos"}
+                </td>
+
+                <td>
+                    <strong>
+                        ${formatarMoeda(registro.valorTotal)}
+                    </strong>
+                </td>
+
+                <td>
+                    <span>
+                        ${formatarData(registro.dataHora)}
+                    </span>
+
+                    <small>
+                        ${formatarHorario(registro.dataHora)}
+                    </small>
+                </td>
+
+                <td>
+                    ${escaparHTML(registro.responsavel)}
+                </td>
+
+                <td>
+                    <button
+                        type="button"
+                        class="btn-visualizar"
+                        data-visualizar="${registro.id}"
+                    >
+                        Visualizar
+                    </button>
+                </td>
+
+            </tr>
+        `;
+    }).join("");
+    atualizarQuantidadeRegistros(registros.length);
+}
+// QUANTIDADE DE REGISTROS
+function atualizarQuantidadeRegistros(quantidade) {
+    if (!quantidadeRegistros) {
+        return;
+    }
+    quantidadeRegistros.textContent =
+        `${quantidade} ${quantidade === 1 ? "registro" : "registros"}`;
+}
+// INDICADORES MENSAIS
+function atualizarIndicadoresMensais() {
+    const agora = new Date();
+    const mesAtual = agora.getMonth();
+    const anoAtual = agora.getFullYear();
+    // Considera somente dispensações do mês atual.
+    const registrosMensais = dispensacoes.filter((registro) => {
+        return (registro.dataHora.getMonth() === mesAtual &&
+            registro.dataHora.getFullYear() === anoAtual);
     });
-    let setorMaiorSaida = "---";
-    let maiorValor = -1;
-    valorPorSetor.forEach((valor, setor) => {
+    const totalDispensacoes = registrosMensais.length;
+    const valorMovimentado = registrosMensais.reduce((total, registro) => total + registro.valorTotal, 0);
+    const mediaDispensacao = totalDispensacoes > 0
+        ? valorMovimentado / totalDispensacoes
+        : 0;
+    // Soma o valor movimentado por setor.
+    const valoresPorSetor = new Map();
+    registrosMensais.forEach((registro) => {
+        const valorAtual = valoresPorSetor.get(registro.setor) ?? 0;
+        valoresPorSetor.set(registro.setor, valorAtual + registro.valorTotal);
+    });
+    let setorMaiorSaida = "—";
+    let maiorValor = 0;
+    valoresPorSetor.forEach((valor, setor) => {
         if (valor > maiorValor) {
             maiorValor = valor;
             setorMaiorSaida = setor;
         }
     });
-    return {
-        total,
-        valorTotal,
-        media: total > 0 ? valorTotal / total : 0,
-        setorMaiorSaida
-    };
+    // Atualiza os cards.
+    if (cardTotalDispensacoes) {
+        cardTotalDispensacoes.textContent =
+            totalDispensacoes.toLocaleString("pt-BR");
+    }
+    if (cardValorMovimentado) {
+        cardValorMovimentado.textContent =
+            formatarMoeda(valorMovimentado);
+    }
+    if (cardMediaDispensacao) {
+        cardMediaDispensacao.textContent =
+            formatarMoeda(mediaDispensacao);
+    }
+    if (cardSetorMaiorSaida) {
+        cardSetorMaiorSaida.textContent =
+            setorMaiorSaida;
+    }
 }
-// "2026-12" (ano e mês de hoje, no mesmo formato de dataHora)
-function chaveDoMesAtual() {
-    const hoje = new Date();
-    return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+// PREENCHIMENTO DOS FILTROS
+function preencherFiltros() {
+    preencherSelect(filtroSetor, dispensacoes.map((registro) => registro.setor));
+    preencherSelect(filtroResponsavel, dispensacoes.map((registro) => registro.responsavel));
 }
-// Escreve os indicadores do mês atual nos cartões
-function atualizarKpis(registros) {
-    const mes = chaveDoMesAtual();
-    const doMes = registros.filter((r) => r.dataHora.slice(0, 7) === mes);
-    const resumo = calcularResumo(doMes);
-    if (kpiTotal)
-        kpiTotal.textContent = resumo.total.toLocaleString("pt-BR");
-    if (kpiValor)
-        kpiValor.textContent = formatarMoeda(resumo.valorTotal);
-    if (kpiMedia)
-        kpiMedia.textContent = formatarMoeda(resumo.media);
-    if (kpiSetor)
-        kpiSetor.textContent = resumo.setorMaiorSaida;
+function preencherSelect(select, valores) {
+    if (!select) {
+        return;
+    }
+    const valorSelecionado = select.value;
+    const valoresUnicos = Array.from(new Set(valores.filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const primeiraOpcao = select.options[0];
+    const textoPrimeiraOpcao = primeiraOpcao?.textContent ?? "Todos";
+    select.innerHTML = `
+        <option value="">
+            ${escaparHTML(textoPrimeiraOpcao)}
+        </option>
+    `;
+    valoresUnicos.forEach((valor) => {
+        const opcao = document.createElement("option");
+        opcao.value = valor;
+        opcao.textContent = valor;
+        select.appendChild(opcao);
+    });
+    // Mantém a opção selecionada se ela ainda existir.
+    if (valoresUnicos.includes(valorSelecionado)) {
+        select.value = valorSelecionado;
+    }
 }
-// Quando o histórico não pôde ser carregado
-function mostrarKpisIndisponiveis() {
-    [kpiTotal, kpiValor, kpiMedia, kpiSetor].forEach((kpi) => {
-        if (kpi)
-            kpi.textContent = "—";
+// PESQUISA
+function pesquisarRegistros(registros) {
+    const termo = campoBusca?.value
+        .trim()
+        .toLowerCase() ?? "";
+    if (!termo) {
+        return registros;
+    }
+    return registros.filter((registro) => {
+        const conteudo = [
+            registro.id,
+            registro.prescricaoId,
+            registro.setor,
+            registro.leito,
+            registro.paciente,
+            registro.responsavel,
+            registro.matricula,
+            ...registro.itens.map((item) => item.medicamento),
+            ...registro.itens.map((item) => item.lote)
+        ].join(" ").toLowerCase();
+        return conteudo.includes(termo);
     });
 }
-// ---------- 16) Exportação do relatório (Excel e PDF) ----------
-// O relatório contém os registros que estão VISÍVEIS na tabela,
-// ou seja, respeita a pesquisa, os filtros e a ordenação atuais.
-//
-// As bibliotecas são carregadas só quando o usuário escolhe o formato
-// (não pesam no carregamento da página):
-//   - SheetJS (xlsx)            -> arquivo Excel
-//   - jsPDF + jsPDF-AutoTable   -> arquivo PDF
-const btnExportar = document.querySelector("#btn-exportar");
-const CDN_XLSX = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm";
-const CDN_JSPDF = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm";
-const CDN_AUTOTABLE = "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/+esm";
-const FORMATO_MOEDA_EXCEL = '"R$" #,##0.00';
-// Importa uma biblioteca (módulo ES) a partir de uma URL
+// APLICAÇÃO DOS FILTROS
+function aplicarFiltros() {
+    let resultado = [...dispensacoes];
+    // Pesquisa.
+    resultado = pesquisarRegistros(resultado);
+    // Data específica.
+    if (dataEspecifica?.value) {
+        resultado = resultado.filter((registro) => {
+            return obterDataISO(registro.dataHora) ===
+                dataEspecifica.value;
+        });
+    }
+    // Data inicial.
+    if (dataInicial?.value) {
+        resultado = resultado.filter((registro) => {
+            return obterDataISO(registro.dataHora) >=
+                dataInicial.value;
+        });
+    }
+    // Data final.
+    if (dataFinal?.value) {
+        resultado = resultado.filter((registro) => {
+            return obterDataISO(registro.dataHora) <=
+                dataFinal.value;
+        });
+    }
+    // Tipo de movimentação.
+    if (filtroAcao?.value) {
+        resultado = resultado.filter((registro) => {
+            return registro.tipoMovimentacao.toLowerCase() ===
+                filtroAcao.value.toLowerCase();
+        });
+    }
+    // Setor.
+    if (filtroSetor?.value) {
+        resultado = resultado.filter((registro) => {
+            return registro.setor === filtroSetor.value;
+        });
+    }
+    // Responsável.
+    if (filtroResponsavel?.value) {
+        resultado = resultado.filter((registro) => {
+            return registro.responsavel === filtroResponsavel.value;
+        });
+    }
+    // Valor mínimo.
+    if (valorMinimo?.value) {
+        const minimo = converterNumero(valorMinimo.value);
+        resultado = resultado.filter((registro) => {
+            return registro.valorTotal >= minimo;
+        });
+    }
+    // Valor máximo.
+    if (valorMaximo?.value) {
+        const maximo = converterNumero(valorMaximo.value);
+        resultado = resultado.filter((registro) => {
+            return registro.valorTotal <= maximo;
+        });
+    }
+    resultado = ordenarRegistros(resultado);
+    renderizarTabela(resultado);
+    atualizarContadorFiltros();
+}
+// ORDENAÇÃO
+function ordenarRegistros(registros) {
+    const ordenacao = ordenarPor?.value ?? "data-recente";
+    switch (ordenacao) {
+        case "data-antiga":
+            return registros.sort((a, b) => a.dataHora.getTime() - b.dataHora.getTime());
+        case "valor-maior":
+            return registros.sort((a, b) => b.valorTotal - a.valorTotal);
+        case "valor-menor":
+            return registros.sort((a, b) => a.valorTotal - b.valorTotal);
+        case "original":
+            return registros.sort((a, b) => a.id - b.id);
+        case "data-recente":
+        default:
+            return registros.sort((a, b) => b.dataHora.getTime() - a.dataHora.getTime());
+    }
+}
+//9 CONTADOR DE FILTROS
+function atualizarContadorFiltros() {
+    if (!contadorFiltros) {
+        return;
+    }
+    const campos = [
+        dataEspecifica,
+        dataInicial,
+        dataFinal,
+        filtroAcao,
+        filtroSetor,
+        filtroResponsavel,
+        valorMinimo,
+        valorMaximo
+    ];
+    const quantidade = campos.filter((campo) => {
+        return Boolean(campo?.value);
+    }).length;
+    if (quantidade > 0) {
+        contadorFiltros.textContent = String(quantidade);
+        contadorFiltros.classList.remove("oculto");
+    }
+    else {
+        contadorFiltros.textContent = "0";
+        contadorFiltros.classList.add("oculto");
+    }
+}
+// LIMPEZA DOS FILTROS
+function limparFiltros() {
+    formFiltros?.reset();
+    if (ordenarPor) {
+        ordenarPor.value = "data-recente";
+    }
+    aplicarFiltros();
+}
+// MODAL DE FILTROS
+function abrirModalFiltros() {
+    if (!modalFiltros) {
+        return;
+    }
+    if (!modalFiltros.open) {
+        modalFiltros.showModal();
+    }
+}
+function fecharModalFiltros() {
+    modalFiltros?.close();
+}
+// MODAL DE VISUALIZAÇÃO
+function abrirDetalhes(id) {
+    const registro = dispensacoes.find((item) => item.id === id);
+    if (!registro ||
+        !modalDispensacao ||
+        !detalhesDispensacao) {
+        return;
+    }
+    // Monta a lista de medicamentos.
+    const listaItens = registro.itens.map((item) => {
+        return `
+            <div class="item-detalhe">
+
+                <div class="item-detalhe__informacoes">
+
+                    <strong>
+                        ${escaparHTML(item.medicamento)}
+                    </strong>
+
+                    <span>
+                        Lote: ${escaparHTML(item.lote)}
+                    </span>
+
+                    <span>
+                        Quantidade: ${item.quantidade}
+                    </span>
+
+                </div>
+
+                <div class="item-detalhe__valores">
+
+                    <span>
+                        Unitário: ${formatarMoeda(item.precoUnitario)}
+                    </span>
+
+                    <strong>
+                        ${formatarMoeda(item.subtotal)}
+                    </strong>
+
+                </div>
+
+            </div>
+        `;
+    }).join("");
+    detalhesDispensacao.innerHTML = `
+
+        <div class="detalhes-cabecalho">
+
+            <div class="identificacao">
+
+                <span>
+                    Registro de dispensação
+                </span>
+
+                <h2>
+                    #${registro.id}
+                </h2>
+
+            </div>
+
+            <span class="status-dispensacao">
+                Dispensação
+            </span>
+
+        </div>
+
+
+        <div class="detalhes-informacoes">
+
+            <div class="informacao">
+                <span>Prescrição</span>
+                <strong>#${registro.prescricaoId}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Paciente</span>
+                <strong>${escaparHTML(registro.paciente)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Setor</span>
+                <strong>${escaparHTML(registro.setor)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Leito</span>
+                <strong>${escaparHTML(registro.leito)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Responsável</span>
+                <strong>${escaparHTML(registro.responsavel)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Matrícula</span>
+                <strong>${escaparHTML(registro.matricula)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Data</span>
+                <strong>${formatarData(registro.dataHora)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Horário</span>
+                <strong>${formatarHorario(registro.dataHora)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Tipo de movimentação</span>
+                <strong>${escaparHTML(registro.tipoMovimentacao)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>Quantidade de itens</span>
+                <strong>${registro.quantidadeItens}</strong>
+            </div>
+
+        </div>
+
+
+        <div class="detalhes-itens">
+
+            <h3>
+                Medicamentos dispensados
+            </h3>
+
+            ${listaItens || "<p>Nenhum medicamento encontrado.</p>"}
+
+        </div>
+
+
+        <div class="detalhes-total">
+
+            <span>
+                Valor total da dispensação
+            </span>
+
+            <strong>
+                ${formatarMoeda(registro.valorTotal)}
+            </strong>
+
+        </div>
+
+    `;
+    if (!modalDispensacao.open) {
+        modalDispensacao.showModal();
+    }
+}
+function fecharModalDetalhes() {
+    modalDispensacao?.close();
+}
+// EXPORTAÇÃO - CARREGAMENTO DAS BIBLIOTECAS
 async function carregarBiblioteca(url) {
-    return import(url);
+    return import(
+    /* @vite-ignore */
+    url);
 }
-// Registros que aparecem na tabela agora, na ordem em que aparecem
+// EXPORTAÇÃO PARA EXCEL
+async function exportarExcel() {
+    try {
+        const XLSX = await carregarBiblioteca("https://cdn.sheetjs.com/xlsx-0.18.5/package/xlsx.mjs");
+        const registros = obterRegistrosVisiveis();
+        // Aba de resumo.
+        const dadosResumo = [
+            ["FarmaHosp - Relatório de Histórico"],
+            ["Data de exportação", new Date().toLocaleString("pt-BR")],
+            ["Total de dispensações", registros.length],
+            [
+                "Valor movimentado",
+                registros.reduce((total, item) => total + item.valorTotal, 0)
+            ]
+        ];
+        // Aba de dispensações.
+        const dadosDispensacoes = registros.map((registro) => ({
+            "Registro": registro.id,
+            "Prescrição": registro.prescricaoId,
+            "Setor": registro.setor,
+            "Leito": registro.leito,
+            "Paciente": registro.paciente,
+            "Responsável": registro.responsavel,
+            "Matrícula": registro.matricula,
+            "Tipo de movimentação": registro.tipoMovimentacao,
+            "Data": formatarData(registro.dataHora),
+            "Horário": formatarHorario(registro.dataHora),
+            "Quantidade de itens": registro.quantidadeItens,
+            "Valor total": registro.valorTotal
+        }));
+        // Aba de medicamentos.
+        const dadosItens = registros.flatMap((registro) => {
+            return registro.itens.map((item) => ({
+                "Registro": registro.id,
+                "Prescrição": registro.prescricaoId,
+                "Setor": registro.setor,
+                "Leito": registro.leito,
+                "Paciente": registro.paciente,
+                "Medicamento": item.medicamento,
+                "Lote": item.lote,
+                "Quantidade": item.quantidade,
+                "Preço unitário": item.precoUnitario,
+                "Subtotal": item.subtotal
+            }));
+        });
+        const planilha = XLSX.utils.book_new();
+        const abaResumo = XLSX.utils.aoa_to_sheet(dadosResumo);
+        const abaDispensacoes = XLSX.utils.json_to_sheet(dadosDispensacoes);
+        const abaItens = XLSX.utils.json_to_sheet(dadosItens);
+        XLSX.utils.book_append_sheet(planilha, abaResumo, "Resumo");
+        XLSX.utils.book_append_sheet(planilha, abaDispensacoes, "Dispensações");
+        XLSX.utils.book_append_sheet(planilha, abaItens, "Itens");
+        XLSX.writeFile(planilha, `farmahosp-historico-${obterDataISO(new Date())}.xlsx`);
+        return true;
+    }
+    catch (erro) {
+        console.error("Erro ao exportar Excel:", erro);
+        alert("Não foi possível gerar o arquivo Excel.");
+        return false;
+    }
+}
+// EXPORTAÇÃO PARA PDF
+async function exportarPDF() {
+    try {
+        const jsPDFModule = await carregarBiblioteca("https://esm.sh/jspdf@2.5.1");
+        const autoTableModule = await carregarBiblioteca("https://esm.sh/jspdf-autotable@3.8.2");
+        const jsPDF = jsPDFModule.jsPDF;
+        const autoTable = autoTableModule.default;
+        const documento = new jsPDF({
+            orientation: "landscape"
+        });
+        const registros = obterRegistrosVisiveis();
+        documento.setFontSize(16);
+        documento.text("FarmaHosp - Histórico de Dispensações", 14, 16);
+        documento.setFontSize(9);
+        documento.text(`Exportado em: ${new Date().toLocaleString("pt-BR")}`, 14, 23);
+        const total = registros.reduce((soma, registro) => soma + registro.valorTotal, 0);
+        documento.text(`Registros: ${registros.length} | Valor movimentado: ${formatarMoeda(total)}`, 14, 30);
+        autoTable(documento, {
+            startY: 36,
+            head: [[
+                    "Registro",
+                    "Setor",
+                    "Leito",
+                    "Paciente",
+                    "Itens",
+                    "Valor total",
+                    "Data",
+                    "Horário",
+                    "Responsável"
+                ]],
+            body: registros.map((registro) => [
+                `#${registro.id}`,
+                registro.setor,
+                registro.leito,
+                registro.paciente,
+                String(registro.quantidadeItens),
+                formatarMoeda(registro.valorTotal),
+                formatarData(registro.dataHora),
+                formatarHorario(registro.dataHora),
+                registro.responsavel
+            ]),
+            styles: {
+                fontSize: 8,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [22, 78, 99]
+            }
+        });
+        documento.save(`farmahosp-historico-${obterDataISO(new Date())}.pdf`);
+        return true;
+    }
+    catch (erro) {
+        console.error("Erro ao exportar PDF:", erro);
+        alert("Não foi possível gerar o arquivo PDF.");
+        return false;
+    }
+}
+// REGISTROS VISÍVEIS PARA EXPORTAÇÃO
 function obterRegistrosVisiveis() {
-    const porId = new Map(dispensacoesCarregadas.map((r) => [String(r.id), r]));
-    return Array.from(elementos.tabelaDispensacoes.rows)
-        .filter((linha) => !linha.hidden)
-        .map((linha) => porId.get(linha.dataset.id ?? ""))
-        .filter((r) => r !== undefined);
+    if (!tabelaDispensacoes) {
+        return [];
+    }
+    const idsVisiveis = Array.from(tabelaDispensacoes.querySelectorAll("tbody tr[data-id]")).map((linha) => Number(linha.dataset.id));
+    return dispensacoes.filter((registro) => {
+        return idsVisiveis.includes(registro.id);
+    });
 }
-// "2026-12-04" -> "04/12/2026"
-function dataIsoParaBr(dataIso) {
-    return dataIso.split("-").reverse().join("/");
+// MODAL DE EXPORTAÇÃO
+function formatarDataCurta(dataISO) {
+    const [ano, mes, dia] = dataISO.split("-");
+    return `${dia}/${mes}/${ano}`;
 }
-// Descreve a pesquisa e os filtros ativos (vai no cabeçalho do relatório)
-function obterFiltrosAtivos() {
+function obterFiltrosAplicados() {
     const filtros = [];
-    const pesquisa = elementos.campoBusca.value.trim();
-    if (pesquisa)
-        filtros.push(`Pesquisa: "${pesquisa}"`);
-    if (elementos.dataEspecifica.value) {
-        filtros.push(`Data: ${dataIsoParaBr(elementos.dataEspecifica.value)}`);
+    const textoSelecionado = (select) => select?.selectedOptions[0]?.textContent?.trim() ?? "";
+    const busca = campoBusca?.value.trim();
+    if (busca)
+        filtros.push({ rotulo: "Busca", valor: busca });
+    if (dataEspecifica?.value) {
+        filtros.push({ rotulo: "Data", valor: formatarDataCurta(dataEspecifica.value) });
     }
-    if (elementos.dataInicial.value) {
-        filtros.push(`A partir de: ${dataIsoParaBr(elementos.dataInicial.value)}`);
+    if (dataInicial?.value) {
+        filtros.push({ rotulo: "De", valor: formatarDataCurta(dataInicial.value) });
     }
-    if (elementos.dataFinal.value) {
-        filtros.push(`Até: ${dataIsoParaBr(elementos.dataFinal.value)}`);
+    if (dataFinal?.value) {
+        filtros.push({ rotulo: "Até", valor: formatarDataCurta(dataFinal.value) });
     }
-    if (elementos.filtroAcao.value) {
-        filtros.push(`Ação: ${elementos.filtroAcao.selectedOptions[0]?.text ?? elementos.filtroAcao.value}`);
+    if (filtroAcao?.value) {
+        filtros.push({ rotulo: "Ação", valor: textoSelecionado(filtroAcao) });
     }
-    if (elementos.filtroSetor.value) {
-        filtros.push(`Setor: ${elementos.filtroSetor.value}`);
+    if (filtroSetor?.value) {
+        filtros.push({ rotulo: "Setor", valor: filtroSetor.value });
     }
-    if (elementos.filtroResponsavel.value) {
-        filtros.push(`Responsável: ${elementos.filtroResponsavel.value}`);
+    if (filtroResponsavel?.value) {
+        filtros.push({ rotulo: "Responsável", valor: filtroResponsavel.value });
     }
-    if (elementos.valorMinimo.value) {
-        filtros.push(`Valor mínimo: ${formatarMoeda(Number(elementos.valorMinimo.value))}`);
+    if (valorMinimo?.value) {
+        filtros.push({
+            rotulo: "Mín.",
+            valor: formatarMoeda(converterNumero(valorMinimo.value))
+        });
     }
-    if (elementos.valorMaximo.value) {
-        filtros.push(`Valor máximo: ${formatarMoeda(Number(elementos.valorMaximo.value))}`);
+    if (valorMaximo?.value) {
+        filtros.push({
+            rotulo: "Máx.",
+            valor: formatarMoeda(converterNumero(valorMaximo.value))
+        });
     }
     return filtros;
 }
-// "Dipirona (10 un.); Soro (2 un.)"
-function itensEmTexto(registro) {
-    return registro.itens
-        .map((item) => `${item.nome} (${item.quantidade} un.)`)
-        .join("; ");
-}
-// "historico-dispensacoes-2026-12-06.xlsx"
-function nomeDoArquivo(extensao) {
-    const hoje = new Date();
-    const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-    return `historico-dispensacoes-${dia}.${extensao}`;
-}
-// Baixa um arquivo gerado no navegador
-function baixarArquivo(conteudo, nome) {
-    const url = URL.createObjectURL(conteudo);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = nome;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-// Aplica o formato "R$" às células de uma coluna do Excel
-function formatarColunaMoeda(XLSX, aba, coluna, primeiraLinha, ultimaLinha) {
-    for (let linha = primeiraLinha; linha <= ultimaLinha; linha++) {
-        const celula = aba[XLSX.utils.encode_cell({ r: linha, c: coluna })];
-        if (celula)
-            celula.z = FORMATO_MOEDA_EXCEL;
-    }
-}
-// ----- Excel (.xlsx): 3 abas (Resumo, Dispensações, Itens) -----
-async function exportarExcel(registros) {
-    const modulo = await carregarBiblioteca(CDN_XLSX);
-    const XLSX = modulo.default ?? modulo;
-    const resumo = calcularResumo(registros);
-    const filtros = obterFiltrosAtivos();
-    // Aba 1: Resumo
-    const abaResumo = XLSX.utils.aoa_to_sheet([
-        ["FarmaHosp - Histórico de dispensações"],
-        ["Gerado em", new Date().toLocaleString("pt-BR")],
-        ["Filtros aplicados", filtros.length > 0 ? filtros.join(" | ") : "Nenhum"],
-        [],
-        ["Indicador", "Valor"],
-        ["Dispensações", resumo.total],
-        ["Valor movimentado", resumo.valorTotal],
-        ["Média por dispensação", resumo.media],
-        ["Setor com maior saída", resumo.setorMaiorSaida]
-    ]);
-    formatarColunaMoeda(XLSX, abaResumo, 1, 6, 7);
-    abaResumo["!cols"] = [{ wch: 24 }, { wch: 60 }];
-    // Aba 2: uma linha por dispensação
-    const linhasDispensacoes = [
-        [
-            "Registro", "Setor", "Leito", "Paciente", "Prescrição",
-            "Itens", "Valor total", "Data e hora", "Responsável", "Matrícula"
-        ],
-        ...registros.map((r) => [
-            codigoDaDispensacao(r),
-            r.setor,
-            r.leito,
-            r.paciente,
-            r.prescricaoId,
-            itensEmTexto(r),
-            r.valorTotal,
-            formatarData(r.dataHora),
-            r.responsavel,
-            r.matricula
-        ]),
-        ["Total", "", "", "", "", "", resumo.valorTotal, "", "", ""]
-    ];
-    const abaDispensacoes = XLSX.utils.aoa_to_sheet(linhasDispensacoes);
-    formatarColunaMoeda(XLSX, abaDispensacoes, 6, 1, linhasDispensacoes.length - 1);
-    abaDispensacoes["!cols"] = [
-        { wch: 15 }, { wch: 18 }, { wch: 10 }, { wch: 24 }, { wch: 11 },
-        { wch: 60 }, { wch: 14 }, { wch: 18 }, { wch: 24 }, { wch: 12 }
-    ];
-    // Aba 3: uma linha por medicamento dispensado
-    const linhasItens = [
-        [
-            "Registro", "Data e hora", "Setor", "Paciente",
-            "Medicamento", "Quantidade", "Preço unitário", "Subtotal"
-        ]
-    ];
-    registros.forEach((r) => {
-        r.itens.forEach((item) => {
-            linhasItens.push([
-                codigoDaDispensacao(r),
-                formatarData(r.dataHora),
-                r.setor,
-                r.paciente,
-                item.nome,
-                item.quantidade,
-                item.precoUnitario,
-                item.quantidade * item.precoUnitario
-            ]);
-        });
-    });
-    const abaItens = XLSX.utils.aoa_to_sheet(linhasItens);
-    formatarColunaMoeda(XLSX, abaItens, 6, 1, linhasItens.length - 1);
-    formatarColunaMoeda(XLSX, abaItens, 7, 1, linhasItens.length - 1);
-    abaItens["!cols"] = [
-        { wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 24 },
-        { wch: 30 }, { wch: 12 }, { wch: 15 }, { wch: 15 }
-    ];
-    const planilha = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(planilha, abaResumo, "Resumo");
-    XLSX.utils.book_append_sheet(planilha, abaDispensacoes, "Dispensações");
-    XLSX.utils.book_append_sheet(planilha, abaItens, "Itens");
-    const bytes = XLSX.write(planilha, { bookType: "xlsx", type: "array" });
-    baixarArquivo(new Blob([bytes], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    }), nomeDoArquivo("xlsx"));
-}
-// ----- PDF: relatório em A4 paisagem -----
-async function exportarPdf(registros) {
-    const [moduloPdf, moduloTabela] = await Promise.all([
-        carregarBiblioteca(CDN_JSPDF),
-        carregarBiblioteca(CDN_AUTOTABLE)
-    ]);
-    const JsPDF = moduloPdf.jsPDF ?? moduloPdf.default?.jsPDF ?? moduloPdf.default;
-    const autoTable = moduloTabela.default ?? moduloTabela.autoTable;
-    const doc = new JsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    const larguraPagina = doc.internal.pageSize.getWidth();
-    const alturaPagina = doc.internal.pageSize.getHeight();
-    const margem = 14;
-    // A fonte padrão do PDF não tem o travessão "—"
-    const limpar = (texto) => texto.replace(/—/g, "-");
-    const resumo = calcularResumo(registros);
-    const filtros = obterFiltrosAtivos();
-    // Cabeçalho do relatório
-    doc.setFontSize(16);
-    doc.text("FarmaHosp - Histórico de dispensações", margem, 16);
-    doc.setFontSize(9);
-    doc.text(`Gerado em ${new Date().toLocaleString("pt-BR")}`, margem, 22);
-    const textoFiltros = doc.splitTextToSize(`Filtros aplicados: ${filtros.length > 0 ? filtros.join(" | ") : "nenhum"}`, larguraPagina - margem * 2);
-    doc.text(textoFiltros, margem, 27);
-    let y = 27 + textoFiltros.length * 4.5;
-    doc.setFontSize(10);
-    doc.text(limpar(`Dispensações: ${resumo.total}   |   Valor movimentado: ${formatarMoeda(resumo.valorTotal)}   |   ` +
-        `Média: ${formatarMoeda(resumo.media)}   |   Setor com maior saída: ${resumo.setorMaiorSaida}`), margem, y + 2);
-    y += 7;
-    // Tabela
-    autoTable(doc, {
-        startY: y,
-        margin: { left: margem, right: margem, bottom: 14 },
-        head: [["Registro", "Setor / leito", "Paciente", "Itens", "Valor total", "Data e hora", "Responsável"]],
-        body: registros.map((r) => [
-            codigoDaDispensacao(r),
-            limpar(`${r.setor} / ${r.leito}`),
-            limpar(r.paciente),
-            limpar(itensEmTexto(r)),
-            formatarMoeda(r.valorTotal),
-            limpar(formatarData(r.dataHora)),
-            limpar(`${r.responsavel} (${r.matricula})`)
-        ]),
-        foot: [[
-                { content: "Total", colSpan: 4, styles: { halign: "right" } },
-                formatarMoeda(resumo.valorTotal),
-                { content: "", colSpan: 2 }
-            ]],
-        styles: { fontSize: 8, cellPadding: 2, valign: "top" },
-        headStyles: { fillColor: [30, 64, 115], textColor: 255 },
-        footStyles: { fillColor: [235, 238, 243], textColor: 20, fontStyle: "bold" },
-        columnStyles: {
-            3: { cellWidth: 75 },
-            4: { halign: "right", cellWidth: 26 }
-        }
-    });
-    // Numeração das páginas
-    const totalPaginas = doc.getNumberOfPages();
-    doc.setFontSize(8);
-    for (let pagina = 1; pagina <= totalPaginas; pagina++) {
-        doc.setPage(pagina);
-        doc.text(`Página ${pagina} de ${totalPaginas}`, larguraPagina - margem, alturaPagina - 7, { align: "right" });
-    }
-    doc.save(nomeDoArquivo("pdf"));
-}
-// ----- Janela para escolher o formato -----
-// Janela criada pelo próprio código (não depende do HTML)
-const janelaExportar = document.createElement("dialog");
-janelaExportar.style.padding = "1.25rem";
-janelaExportar.style.maxWidth = "min(420px, 92vw)";
-document.body.appendChild(janelaExportar);
-janelaExportar.addEventListener("click", (event) => {
-    if (event.target === janelaExportar)
-        janelaExportar.close();
-});
-function criarBotaoExportacao(texto) {
-    const botao = document.createElement("button");
-    botao.type = "button";
-    botao.textContent = texto;
-    return botao;
-}
-function abrirJanelaExportacao() {
+function atualizarResumoExportacao() {
     const registros = obterRegistrosVisiveis();
-    if (registros.length === 0) {
-        alert("Não há registros para exportar com a pesquisa e os filtros atuais.");
+    const total = registros.reduce((soma, registro) => soma + registro.valorTotal, 0);
+    if (exportacaoTotalRegistros) {
+        exportacaoTotalRegistros.textContent =
+            registros.length.toLocaleString("pt-BR");
+    }
+    if (exportacaoValorTotal) {
+        exportacaoValorTotal.textContent = formatarMoeda(total);
+    }
+    if (exportacaoFiltrosAplicados) {
+        const filtros = obterFiltrosAplicados();
+        exportacaoFiltrosAplicados.innerHTML = filtros.length > 0
+            ? filtros.map((filtro) => `
+                <span class="chip">
+                    <b>${escaparHTML(filtro.rotulo)}</b>
+                    ${escaparHTML(filtro.valor)}
+                </span>
+            `).join("")
+            : `<span class="chip chip--vazio">Nenhum filtro aplicado</span>`;
+    }
+    // Sem registros, não há o que exportar.
+    const semRegistros = registros.length === 0;
+    [btnExportarExcel, btnExportarPdf].forEach((botao) => {
+        if (botao)
+            botao.disabled = semRegistros;
+    });
+}
+function abrirModalExportacao() {
+    if (!modalExportacao) {
         return;
     }
-    janelaExportar.innerHTML = "";
-    const titulo = document.createElement("h2");
-    titulo.textContent = "Exportar relatório";
-    const descricao = document.createElement("p");
-    descricao.textContent =
-        `${registros.length} ${registros.length === 1 ? "registro será incluído" : "registros serão incluídos"} ` +
-            "no relatório (de acordo com a pesquisa e os filtros atuais). Escolha o formato:";
-    const status = document.createElement("p");
-    status.setAttribute("role", "status");
-    const acoes = document.createElement("div");
-    acoes.style.display = "flex";
-    acoes.style.flexWrap = "wrap";
-    acoes.style.gap = "0.5rem";
-    const botaoExcel = criarBotaoExportacao("Excel (.xlsx)");
-    const botaoPdf = criarBotaoExportacao("PDF");
-    const botaoCancelar = criarBotaoExportacao("Cancelar");
-    const gerar = async (formato) => {
-        botaoExcel.disabled = true;
-        botaoPdf.disabled = true;
-        status.textContent = "Gerando relatório...";
-        try {
-            if (formato === "xlsx") {
-                await exportarExcel(registros);
-            }
-            else {
-                await exportarPdf(registros);
-            }
-            janelaExportar.close();
-        }
-        catch (erro) {
-            console.error(erro);
-            status.textContent =
-                "Não foi possível gerar o relatório. Verifique a conexão com a internet e tente novamente.";
-            botaoExcel.disabled = false;
-            botaoPdf.disabled = false;
-        }
-    };
-    botaoExcel.addEventListener("click", () => void gerar("xlsx"));
-    botaoPdf.addEventListener("click", () => void gerar("pdf"));
-    botaoCancelar.addEventListener("click", () => janelaExportar.close());
-    acoes.append(botaoExcel, botaoPdf, botaoCancelar);
-    janelaExportar.append(titulo, descricao, status, acoes);
-    janelaExportar.showModal();
+    atualizarResumoExportacao();
+    if (!modalExportacao.open) {
+        modalExportacao.showModal();
+    }
 }
-btnExportar?.addEventListener("click", abrirJanelaExportacao);
-// ---------- 17) Inicialização da página ----------
-// Atualiza o contador ao carregar a página.
-atualizarContadorFiltros();
-// Carrega o histórico do back-end.
-quantidadeRegistros && (quantidadeRegistros.textContent = "Carregando histórico... (o servidor pode levar alguns segundos para acordar)");
-void carregarHistorico();
-// Ao voltar para esta aba, busca o que foi dispensado enquanto ela estava em segundo plano.
-document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible")
-        void carregarHistorico();
-});
+function fecharModalExportacao() {
+    modalExportacao?.close();
+}
+async function executarExportacao(exportar, botao) {
+    if (!botao) {
+        return;
+    }
+    botao.disabled = true;
+    botao.setAttribute("aria-busy", "true");
+    try {
+        if (await exportar()) {
+            fecharModalExportacao();
+        }
+    }
+    catch (erro) {
+        console.error("Erro durante a exportação:", erro);
+        alert("Não foi possível gerar o arquivo.");
+    }
+    finally {
+        botao.removeAttribute("aria-busy");
+        atualizarResumoExportacao();
+    }
+}
+// MENU DO USUÁRIO
+function configurarMenuUsuario() {
+    if (!menuUsuario) {
+        return;
+    }
+    const botaoMenu = obterElemento(".menu-usuario__botao");
+    botaoMenu?.addEventListener("click", (evento) => {
+        evento.stopPropagation();
+        menuUsuario.classList.toggle("ativo");
+    });
+    document.addEventListener("click", (evento) => {
+        const alvo = evento.target;
+        if (!menuUsuario.contains(alvo) &&
+            !botaoMenu?.contains(alvo)) {
+            menuUsuario.classList.remove("ativo");
+        }
+    });
+    btnSair?.addEventListener("click", () => {
+        window.location.href = "./meulogin.html";
+    });
+}
+// EVENTOS DOS FILTROS
+function configurarEventosFiltros() {
+    // Pesquisa em tempo real.
+    campoBusca?.addEventListener("input", () => {
+        aplicarFiltros();
+    });
+    // Limpar pesquisa.
+    btnLimparBusca?.addEventListener("click", () => {
+        if (campoBusca) {
+            campoBusca.value = "";
+        }
+        aplicarFiltros();
+    });
+    // Abrir filtros.
+    btnAbrirFiltros?.addEventListener("click", () => {
+        abrirModalFiltros();
+    });
+    // Fechar filtros.
+    btnFecharFiltros?.addEventListener("click", () => {
+        fecharModalFiltros();
+    });
+    // Limpar filtros.
+    btnLimparFiltros?.addEventListener("click", () => {
+        limparFiltros();
+    });
+    // Aplicar filtros.
+    btnAplicarFiltros?.addEventListener("click", (evento) => {
+        evento.preventDefault();
+        aplicarFiltros();
+        fecharModalFiltros();
+    });
+    // Envio do formulário.
+    formFiltros?.addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        aplicarFiltros();
+        fecharModalFiltros();
+    });
+    // Alteração da ordenação.
+    ordenarPor?.addEventListener("change", () => {
+        aplicarFiltros();
+    });
+}
+// EVENTOS DOS MODAIS
+function configurarEventosModal() {
+    // Fechar detalhes.
+    btnFecharModal?.addEventListener("click", () => {
+        fecharModalDetalhes();
+    });
+    // Fechar detalhes clicando fora.
+    modalDispensacao?.addEventListener("click", (evento) => {
+        if (evento.target === modalDispensacao) {
+            fecharModalDetalhes();
+        }
+    });
+    // Fechar filtros clicando fora.
+    modalFiltros?.addEventListener("click", (evento) => {
+        if (evento.target === modalFiltros) {
+            fecharModalFiltros();
+        }
+    });
+    // Abre os detalhes da dispensação.
+    tabelaDispensacoes?.addEventListener("click", (evento) => {
+        const alvo = evento.target;
+        const botao = alvo.closest("[data-visualizar]");
+        if (!botao) {
+            return;
+        }
+        const id = Number(botao.dataset.visualizar);
+        abrirDetalhes(id);
+    });
+}
+// EVENTOS DE EXPORTAÇÃO
+function configurarEventosExportacao() {
+    btnExportar?.addEventListener("click", abrirModalExportacao);
+    btnFecharExportacao?.addEventListener("click", fecharModalExportacao);
+    modalExportacao?.addEventListener("click", (evento) => {
+        if (evento.target === modalExportacao) {
+            fecharModalExportacao();
+        }
+    });
+    btnExportarExcel?.addEventListener("click", () => {
+        void executarExportacao(exportarExcel, btnExportarExcel);
+    });
+    btnExportarPdf?.addEventListener("click", () => {
+        void executarExportacao(exportarPDF, btnExportarPdf);
+    });
+}
+// ATUALIZAÇÃO AUTOMÁTICA
+function configurarAtualizacaoAutomatica() {
+    // Atualiza quando o usuário volta para a página.
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+            carregarHistorico();
+        }
+    });
+    // Atualiza quando outra aba altera o armazenamento.
+    window.addEventListener("storage", () => {
+        carregarHistorico();
+    });
+    // Permite que outras páginas solicitem uma atualização.
+    window.addEventListener("farmahosp:historico-atualizado", () => {
+        carregarHistorico();
+    });
+}
+// INICIALIZAÇÃO
+function iniciarHistorico() {
+    configurarEventosFiltros();
+    configurarEventosModal();
+    configurarEventosExportacao();
+    configurarMenuUsuario();
+    configurarAtualizacaoAutomatica();
+    carregarHistorico();
+}
+// Inicia quando o HTML estiver pronto.
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", iniciarHistorico);
+}
+else {
+    iniciarHistorico();
+}

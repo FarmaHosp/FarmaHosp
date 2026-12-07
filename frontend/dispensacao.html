@@ -26,7 +26,49 @@
           <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
           <li><a class="menu__link" href="./dispensacao.html" aria-current="page">Dispensação</a></li>
           <li><a class="menu__link" href="./historico.html">Histórico</a></li>
-          <li><a class="menu__link" href="./meulogin.html">Meu Login</a></li>
+          <li class="menu-usuario">
+                        <details class="menu-usuario__dropdown">
+                            <summary
+                                class="menu-usuario__botao"
+                                aria-label="Abrir menu do usuário"
+                                title="Menu do usuário"
+                            >
+                                <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="23"
+                                    height="23"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <circle cx="12" cy="8" r="4"/>
+                                    <path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
+                                </svg>
+                            </summary>
+
+                            <div class="menu-usuario__painel">
+                                <div class="menu-usuario__cabecalho">
+                                    <strong>Minha conta</strong>
+                                    <span>Gerencie seu acesso</span>
+                                </div>
+
+                                <div class="menu-usuario__opcoes">
+                                    <a href="./meulogin.html">
+                                        <span>⚙</span>
+                                        Configurações
+                                    </a>
+
+                                    <button type="button" id="btn-sair">
+                                        <span>↪</span>
+                                        Sair
+                                    </button>
+                                </div>
+                            </div>
+                        </details>
+                    </li>  
         </ul>
 
        
