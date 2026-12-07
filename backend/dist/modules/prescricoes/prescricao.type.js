@@ -12,5 +12,5 @@ var SetorEnfermaria;
 (function (SetorEnfermaria) {
     SetorEnfermaria["UTI_ADULTO"] = "UTI_ADULTO";
     SetorEnfermaria["CLINICA_MEDICA"] = "CLINICA_MEDICA";
-    SetorEnfermaria["EMFERMARIA"] = "EMFERMARIA";
+    SetorEnfermaria["ENFERMARIA"] = "ENFERMARIA";
 })(SetorEnfermaria || (exports.SetorEnfermaria = SetorEnfermaria = {}));

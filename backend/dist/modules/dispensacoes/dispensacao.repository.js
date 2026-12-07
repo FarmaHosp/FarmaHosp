@@ -2,7 +2,43 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.dispensacaoRepository = void 0;
 const db_js_1 = require("../../database/db.js");
+async function consultarHistorico(matricula) {
+    const query = `
+        SELECT
+            d.id AS dispensacao_id,
+            d.prescricao_id,
+            p.leito_id,
+            TO_CHAR(d.criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS data_hora,
+            f.nome AS funcionario_nome,
+            f.matricula AS funcionario_matricula,
+            d.valor_total,
+            json_agg(
+                json_build_object(
+                    'medicamento_id', m.id,
+                    'medicamento_nome', m.nome,
+                    'lote', m.lote,
+                    'quantidade', di.quantidade,
+                    'preco_unitario', di.preco_unitario
+                )
+                ORDER BY di.id
+            ) AS medicamentos
+        FROM dispensacoes d
+        INNER JOIN prescricoes p ON p.id = d.prescricao_id
+        INNER JOIN funcionarios f ON f.id = d.funcionario_id
+        INNER JOIN dispensacao_itens di ON di.dispensacao_id = d.id
+        INNER JOIN medicamentos m ON m.id = di.medicamento_id
+        ${matricula ? "WHERE f.matricula = $1" : ""}
+        GROUP BY d.id, p.id, f.id
+        ORDER BY d.criado_em DESC
+    `;
+    //Logica de decisão para decidir a busca e o retorno
+    const result = matricula
+        ? await db_js_1.pool.query(query, [matricula])
+        : await db_js_1.pool.query(query);
+    return result.rows;
+}
 exports.dispensacaoRepository = {
+    // Salva nosvas prescrições
     async registrar(dados) {
         const client = await db_js_1.pool.connect();
         try {
@@ -36,8 +72,6 @@ exports.dispensacaoRepository = {
                  FROM itens_prescricao ip
                  LEFT JOIN dispensacao_itens di
                     ON di.item_prescricao_id = ip.id
-                 LEFT JOIN dispensacoes d
-                    ON d.id = di.dispensacao_id
                  WHERE ip.prescricao_id = $1
                  GROUP BY ip.id
                  ORDER BY ip.id`, [dados.prescricao_id]);
@@ -69,9 +103,6 @@ exports.dispensacaoRepository = {
                      FOR UPDATE`, [item.nome_medicamento]);
                 let quantidadeRestante = restante;
                 for (const lote of lotesResult.rows) {
-                    if (quantidadeRestante > 0) {
-                        todosItensAtendidos = false;
-                    }
                     const medicamentoId = Number(lote.id);
                     // Se esse lote já foi considerado por outro item,
                     // utiliza o saldo atualizado em memória.
@@ -96,10 +127,6 @@ exports.dispensacaoRepository = {
                 }
                 if (quantidadeRestante > 0) {
                     todosItensAtendidos = false;
-                }
-                else {
-                    // Este item ficará completamente atendido.
-                    // O status geral ainda depende dos demais itens.
                 }
             }
             // 5. Se não houve disponibilidade, não cria dispensação
@@ -203,51 +230,12 @@ exports.dispensacaoRepository = {
             client.release();
         }
     },
+    // Usa a função auxiliar
     async listarHistorico() {
-        const query = `
-            SELECT
-                d.id AS dispensacao_id,
-                d.prescricao_id,
-                p.leito_id,
-                TO_CHAR(d.criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS data_hora,
-                f.nome AS funcionario_nome,
-                f.matricula AS funcionario_matricula,
-                m.nome AS medicamento_nome,
-                di.quantidade,
-                di.preco_unitario,
-                d.valor_total
-            FROM dispensacoes d
-            INNER JOIN prescricoes p ON p.id = d.prescricao_id
-            INNER JOIN funcionarios f ON f.id = d.funcionario_id
-            INNER JOIN dispensacao_itens di ON di.dispensacao_id = d.id
-            INNER JOIN medicamentos m ON m.id = di.medicamento_id
-            ORDER BY d.criado_em DESC
-        `;
-        const result = await db_js_1.pool.query(query);
-        return result.rows;
+        return consultarHistorico();
     },
+    // Usa a função auxiliar
     async listarPorMatricula(matricula) {
-        const query = `
-            SELECT
-                d.id AS dispensacao_id,
-                d.prescricao_id,
-                p.leito_id,
-                TO_CHAR(d.criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS data_hora,
-                f.nome AS funcionario_nome,
-                f.matricula AS funcionario_matricula,
-                m.nome AS medicamento_nome,
-                di.quantidade,
-                di.preco_unitario,
-                d.valor_total
-            FROM dispensacoes d
-            INNER JOIN prescricoes p ON p.id = d.prescricao_id
-            INNER JOIN funcionarios f ON f.id = d.funcionario_id
-            INNER JOIN dispensacao_itens di ON di.dispensacao_id = d.id
-            INNER JOIN medicamentos m ON m.id = di.medicamento_id
-            WHERE f.matricula = $1
-            ORDER BY d.criado_em DESC
-        `;
-        const result = await db_js_1.pool.query(query, [matricula]);
-        return result.rows;
+        return consultarHistorico(matricula);
     }
 };

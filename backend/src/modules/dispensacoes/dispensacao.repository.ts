@@ -1,7 +1,46 @@
 import { pool } from "../../database/db.js";
 import {CriarDispensacaoInput, HistoricoDispensacao} from "./dispensacao.type.js";
 
+async function consultarHistorico(matricula?: string): Promise<HistoricoDispensacao[]> {
+    const query = `
+        SELECT
+            d.id AS dispensacao_id,
+            d.prescricao_id,
+            p.leito_id,
+            TO_CHAR(d.criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS data_hora,
+            f.nome AS funcionario_nome,
+            f.matricula AS funcionario_matricula,
+            d.valor_total,
+            json_agg(
+                json_build_object(
+                    'medicamento_id', m.id,
+                    'medicamento_nome', m.nome,
+                    'lote', m.lote,
+                    'quantidade', di.quantidade,
+                    'preco_unitario', di.preco_unitario
+                )
+                ORDER BY di.id
+            ) AS medicamentos
+        FROM dispensacoes d
+        INNER JOIN prescricoes p ON p.id = d.prescricao_id
+        INNER JOIN funcionarios f ON f.id = d.funcionario_id
+        INNER JOIN dispensacao_itens di ON di.dispensacao_id = d.id
+        INNER JOIN medicamentos m ON m.id = di.medicamento_id
+        ${matricula ? "WHERE f.matricula = $1" : ""}
+        GROUP BY d.id, p.id, f.id
+        ORDER BY d.criado_em DESC
+    `;
+
+    //Logica de decisão para decidir a busca e o retorno
+    const result = matricula
+        ? await pool.query(query, [matricula])
+        : await pool.query(query);
+
+    return result.rows;
+}
+
 export const dispensacaoRepository = {
+    // Salva nosvas prescrições
     async registrar(dados: CriarDispensacaoInput) {
         const client = await pool.connect();
 
@@ -54,8 +93,6 @@ export const dispensacaoRepository = {
                  FROM itens_prescricao ip
                  LEFT JOIN dispensacao_itens di
                     ON di.item_prescricao_id = ip.id
-                 LEFT JOIN dispensacoes d
-                    ON d.id = di.dispensacao_id
                  WHERE ip.prescricao_id = $1
                  GROUP BY ip.id
                  ORDER BY ip.id`,
@@ -107,9 +144,6 @@ export const dispensacaoRepository = {
                 let quantidadeRestante = restante;
 
                 for (const lote of lotesResult.rows) {
-                    if (quantidadeRestante > 0) {
-                        todosItensAtendidos = false;
-                    }
 
                     const medicamentoId = Number(lote.id);
 
@@ -149,9 +183,6 @@ export const dispensacaoRepository = {
 
                 if (quantidadeRestante > 0) {
                     todosItensAtendidos = false;
-                } else {
-                    // Este item ficará completamente atendido.
-                    // O status geral ainda depende dos demais itens.
                 }
             }
 
@@ -295,56 +326,12 @@ export const dispensacaoRepository = {
         }
     },
 
+    // Usa a função auxiliar
     async listarHistorico(): Promise<HistoricoDispensacao[]> {
-        const query = `
-            SELECT
-                d.id AS dispensacao_id,
-                d.prescricao_id,
-                p.leito_id,
-                TO_CHAR(d.criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS data_hora,
-                f.nome AS funcionario_nome,
-                f.matricula AS funcionario_matricula,
-                m.nome AS medicamento_nome,
-                di.quantidade,
-                di.preco_unitario,
-                d.valor_total
-            FROM dispensacoes d
-            INNER JOIN prescricoes p ON p.id = d.prescricao_id
-            INNER JOIN funcionarios f ON f.id = d.funcionario_id
-            INNER JOIN dispensacao_itens di ON di.dispensacao_id = d.id
-            INNER JOIN medicamentos m ON m.id = di.medicamento_id
-            ORDER BY d.criado_em DESC
-        `;
-
-        const result = await pool.query(query);
-        return result.rows;
+       return consultarHistorico();
     },
-
-    async listarPorMatricula(
-        matricula: string
-    ): Promise<HistoricoDispensacao[]> {
-        const query = `
-            SELECT
-                d.id AS dispensacao_id,
-                d.prescricao_id,
-                p.leito_id,
-                TO_CHAR(d.criado_em, 'DD/MM/YYYY, HH24:MI:SS') AS data_hora,
-                f.nome AS funcionario_nome,
-                f.matricula AS funcionario_matricula,
-                m.nome AS medicamento_nome,
-                di.quantidade,
-                di.preco_unitario,
-                d.valor_total
-            FROM dispensacoes d
-            INNER JOIN prescricoes p ON p.id = d.prescricao_id
-            INNER JOIN funcionarios f ON f.id = d.funcionario_id
-            INNER JOIN dispensacao_itens di ON di.dispensacao_id = d.id
-            INNER JOIN medicamentos m ON m.id = di.medicamento_id
-            WHERE f.matricula = $1
-            ORDER BY d.criado_em DESC
-        `;
-
-        const result = await pool.query(query, [matricula]);
-        return result.rows;
+    // Usa a função auxiliar
+    async listarPorMatricula(matricula: string): Promise<HistoricoDispensacao[]> {
+       return consultarHistorico(matricula);
     }
-};
+};

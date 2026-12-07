@@ -64,9 +64,10 @@ CREATE TABLE IF NOT EXISTS itens_prescricao (
     id SERIAL PRIMARY KEY,
     prescricao_id INT NOT NULL REFERENCES prescricoes(id),
     -- Medicamento do catálogo correspondente ao item prescrito
-    medicamento_id INTEGER REFERENCES medicamentos(id),
+    medicamento_id INTEGER NOT NULL REFERENCES medicamentos(id),
     nome_medicamento VARCHAR(150) NOT NULL,
-    quantidade INT NOT NULL CHECK (quantidade > 0)
+    quantidade INT NOT NULL CHECK (quantidade > 0),
+    CONSTRAINT uq_item_por_prescricao UNIQUE (prescricao_id, medicamento_id)
 );
 
 CREATE TABLE IF NOT EXISTS dispensacoes (
