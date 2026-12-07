@@ -1,25 +1,24 @@
-<!DOCTYPE html> <!-- Documento HTML5 -->
-<html lang="pt-BR"> <!-- Idioma da página -->
-<head> <!-- Cabeçalho técnico -->
-  <meta charset="UTF-8" /> <!-- Aceita acentos -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Adapta ao celular -->
-  <title>Dispensação de Fármacos</title> <!-- Título da aba -->
+<!DOCTYPE html> 
+<html lang="pt-BR"> 
+<head> 
+  <meta charset="UTF-8" /> 
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> 
+  <title>Dispensação de Fármacos</title> 
   <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
-  <link rel="stylesheet" href="./css/global.css" /> <!-- Estilos globais -->
-  <link rel="stylesheet" href="./css/dispensacao.css" /> <!-- Estilos desta página -->
+  <link rel="stylesheet" href="./css/global.css" /> 
+  <link rel="stylesheet" href="./css/dispensacao.css" /> 
   <link rel="stylesheet" href="./css/funcionalidades.css">
 </head>
-<body> <!-- Conteúdo visível -->
+<body> 
 <header class="cabecalho">
     <div class="cabecalho__container">
-      <!-- Marca / Logo -->
+
       <a class="marca" href="./inicio.html">
-        <!-- Ajuste o caminho se a imagem estiver em outra pasta (ex.: ../img/index/logo2.jpg ou outro nome/extensão) -->
+       
         <img src="./img/index/favicon-arredondado.png" alt="Logo FarmaHosp" class="marca__logo" width="36" height="36">
         <span class="marca__nome">Farma<strong>Hosp</strong></span>
       </a>
 
-      <!-- Navegação -->
       <nav class="menu" aria-label="Navegação principal">
         <ul class="menu__lista">
           <li><a class="menu__link" href="./inicio.html">Início</a></li>
@@ -76,7 +75,7 @@
     </div>
   </header>
 
-  <!-- ===== TELA 1: PRESCRIÇÕES (prescrições recebidas). É a primeira tela ao abrir a aba ===== -->
+  <!-- TELA 1: PRESCRIÇÕES (prescrições recebidas). É a primeira tela ao abrir a aba -->
   <main id="tela-prescricoes" class="prescricoes-tela">
     <section class="prescricoes-painel" aria-labelledby="titulo-prescricoes">
       <header class="prescricoes-cab">
@@ -91,26 +90,25 @@
       <p id="aviso-prescricoes" class="disp-aviso" role="status" aria-live="polite"></p>
 
       <!-- As prescrições são desenhadas aqui pelo dispensacao.ts -->
+
       <div id="grade-prescricoes" class="prescricoes-grade"></div>
     </section>
   </main>
 
-  <!-- ===== TELA 2: DISPENSAÇÃO (aparece ao clicar numa prescrição) ===== -->
+  <!-- TELA 2: DISPENSAÇÃO (aparece ao clicar numa prescrição)-->
   <main id="tela-dispensar" class="container-layout conteudo" hidden>
     <section id="vitrine" class="vitrine">
       <div class="disp-vitrine">
         <h2>Medicamentos Disponíveis</h2>
-        <!-- ALTERADO: a lista agora é só para consulta (os medicamentos da prescrição são selecionados automaticamente) -->
-        <p>Somente lotes dentro da validade e com saldo em estoque. Esta lista é apenas para consulta: os medicamentos da prescrição já são selecionados automaticamente.</p>
+   
+        <p>Somente lotes dentro da validade e com saldo em estoque.</p>
 
-        <!-- Busca dentro da vitrine -->
         <div class="disp-busca">
           <input id="busca-vitrine" type="search" placeholder="Pesquisar por medicamento ou lote" aria-label="Pesquisar medicamentos disponíveis" />
         </div>
 
         <p id="aviso-vitrine" class="disp-aviso" role="status" aria-live="polite"></p>
 
-        <!-- Cartões preenchidos pelo TypeScript (com barra de rolagem) -->
         <div id="grade-medicamentos" class="disp-grade"></div>
       </div>
     </section>
@@ -121,8 +119,7 @@
       <h2 id="titulo-carrinho">Prescrição</h2>
       <p id="prescricao-origem" class="disp-origem"></p>
 
-      <!-- Setor, leito e paciente vêm da prescrição recebida e NÃO podem ser alterados -->
-      <!-- ALTERADO: o Setor agora tem o mesmo design de Leito e Paciente (campo somente leitura) -->
+  
       <label for="setor">Setor
         <input type="text" id="setor" readonly autocomplete="off">
       </label>
@@ -138,7 +135,7 @@
       <!-- Aviso quando algum medicamento prescrito não tem lote válido em estoque -->
       <p id="aviso-prescricao" class="disp-alerta" role="alert"></p>
 
-      <!-- Medicamentos da prescrição (o TypeScript desenha aqui; a quantidade não pode ser alterada) -->
+
       <h3 class="disp-subtitulo">Medicamentos Selecionados:</h3>
       <ul id="lista-carrinho" class="lista-carrinho disp-lista"></ul>
 
@@ -146,7 +143,7 @@
 
       <p id="mensagem" class="mensagem" role="status" aria-live="polite"></p>
 
-      <!-- ALTERADO: sem o botão "Restaurar" (não há mais itens extras nem quantidades para restaurar) -->
+  
       <div class="botoes">
         <button type="button" id="btn-finalizar" class="primario">Finalizar dispensação</button>
       </div>
@@ -196,9 +193,9 @@
       </nav>
     </div>
   </footer>
-  <!-- Gerado pelo comando "npx tsc" a partir de src/pages/dispensacao.ts (importa o prescricoes.js) -->
- <script type="module" src="./dist/pages/dispensacao.js"></script> <!-- Lógica desta página -->
+
+ <script type="module" src="./dist/pages/dispensacao.js"></script> 
   <script type="module" src="./dist/pages/relogio.js"></script>
- <script src="./dist/pages/funcionalidades.js"></script> <!-- Lógica de funcionalidades compartilhadas -->
+ <script src="./dist/pages/funcionalidades.js"></script> 
 </body>
 </html>

@@ -1,14 +1,7 @@
 // ============================================================
 // inicio.ts - Página "Início" (FarmaHosp)
-// Responsável por:
-//   1) KPIs de estoque: calculados com os medicamentos do catálogo (API)
-//      (o KPI "Dispensações hoje" é controlado só pelo dispensacaoHoje.ts)
-//   2) "Relação de Medicamentos": gráfico de rosca (% por categoria)
-//   3) "Prescrições": fila que vem do BACK-END, consultada periodicamente
-//      e SEM limite de prescrições (cards clicáveis -> aba Dispensação)
 // ============================================================
 
-// As prescrições vêm do módulo compartilhado (o mesmo usado pela Dispensação)
 import {
   buscarPrescricoes,
   ordenarPorPrioridade,
@@ -22,7 +15,6 @@ import { iniciarKpiDispensacoes } from "./dispensacaoHoje.js";
 
 // ---------- Configurações ----------
 
-// Endereço da API (back-end)
 const API_BASE: string = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS: string = `${API_BASE}/medicamentos`;
 
@@ -32,10 +24,10 @@ const DIAS_ALERTA: number = 30;
 // Lotes com saldo MENOR que isto entram no KPI "Baixo estoque" (mesmo limite do catalogo.ts)
 const LIMITE_BAIXO_ESTOQUE: number = 20;
 
-// De quanto em quanto tempo os KPIs e o gráfico se atualizam sozinhos (15 segundos)
+//KPIs e o gráfico se atualizam sozinhos (15 segundos)
 const INTERVALO_ATUALIZACAO_MS: number = 15000;
 
-// De quanto em quanto tempo o Início pergunta ao back-end se chegaram prescrições novas (1 minuto)
+//Início pergunta ao back-end se chegaram prescrições novas (1 minuto)
 const INTERVALO_PRESCRICOES_MS: number = 60000;
 
 // ---------- Categorias dos medicamentos ----------
@@ -47,7 +39,7 @@ interface Categoria {
 
 const CATEGORIAS: Categoria[] = [
   { nome: "Antibióticos", cor: "#0a7cff", palavras: ["amoxicilina", "clavulanato", "ceftriaxona", "meropenem", "vancomicina", "piperacilina", "tazobactam", "cefalexina", "azitromicina", "ciprofloxacino"] },
-  // Alteplase é trombolítico; foi agrupado aqui por afinidade (ajuste se preferir outra categoria)
+  // Alteplase é trombolítico; foi agrupado aqui por afinidade 
   { nome: "Anticoagulantes", cor: "#8f1218", palavras: ["enoxaparina", "heparina", "alteplase", "varfarina"] },
   { nome: "Analgésicos", cor: "#13c8f5", palavras: ["dipirona", "paracetamol", "tramadol", "morfina", "fentanila", "cetoprofeno", "ibuprofeno"] },
   { nome: "Sedativos e anestésicos", cor: "#5b6b8c", palavras: ["midazolam", "propofol", "diazepam", "cetamina"] },
@@ -59,7 +51,6 @@ const CATEGORIAS: Categoria[] = [
   { nome: "Hemoderivados", cor: "#b9c4cf", palavras: ["albumina", "imunoglobulina"] },
 ];
 
-// Tudo que não casar com nenhuma categoria acima cai aqui
 const CATEGORIA_OUTROS: Categoria = { nome: "Outros", cor: "#d3dcd9", palavras: [] };
 
 // ---------- Tipos ----------
@@ -72,7 +63,7 @@ interface MedicamentoAPI {
   id: number;
   nome: string;
   lote: string;
-  validade: string; // "2027-11-20T00:00:00.000Z"
+  validade: string; // 
   preco: string | number;
   estoque: number;
 }
@@ -88,7 +79,7 @@ interface Lote {
   categoria: Categoria;
 }
 
-// Números exibidos nos 3 primeiros KPIs
+// Indicadores exibidos nos 3 primeiros KPIs
 interface Indicadores {
   itensEstoque: number;
   unidadesVencidas: number;
@@ -108,7 +99,6 @@ interface Fatia {
 }
 
 // ---------- Funções de apoio ----------
-
 // Busca um elemento pelo id e avisa com clareza se ele não existir no HTML
 function obter<T extends HTMLElement>(id: string): T {
   const elemento = document.getElementById(id);
@@ -169,7 +159,6 @@ function classificar(nome: string): Categoria {
   return CATEGORIAS.find((c) => c.palavras.some((p) => nomeLimpo.includes(p))) ?? CATEGORIA_OUTROS;
 }
 
-// ---------- Referências aos elementos da tela ----------
 
 const kpiEstoqueValor = obter<HTMLElement>("kpi-estoque-valor");
 const kpiEstoqueRodape = obter<HTMLElement>("kpi-estoque-rodape");
