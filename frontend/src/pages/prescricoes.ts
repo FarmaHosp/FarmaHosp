@@ -1,14 +1,14 @@
 // ============================================================
 // prescricoes.ts - Módulo COMPARTILHADO das prescrições (FarmaHosp)
 // Usado pelas páginas Início (inicio.ts) e Dispensação (dispensacao.ts).
-// TODAS as informações vêm do BACK-END (GET /prescricoes e GET /dispensacoes).
+// TODAS as informações vêm do BACK-END (GET /prescricoes).
 // O front só lê e mostra: quem cria as prescrições, escolhe os lotes e atualiza o status é o back-end.
 // ============================================================
 
 // ---------- Tipos ----------
 
-// Grupo do setor, usado só para as cores (UTI ou Enfermaria)
-export type Setor = "UTI" | "Enfermaria";
+// Setores oficiais do sistema (iguais ao enum SetorEnfermaria do back-end)
+export type Setor = "UTI_ADULTO" | "ENFERMARIA" | "CLINICA_MEDICA";
 
 // Um item da prescrição, como o back-end envia (tabela itens_prescricao)
 export interface ItemPrescricao {
@@ -24,9 +24,11 @@ export interface ItemPrescricao {
 // Uma prescrição médica que chega para a farmácia atender
 export interface Prescricao {
   id: number; // id da prescrição no banco (é o prescricao_id usado ao dispensar)
+  idExterno?: number; // id da prescrição no sistema de origem
   status: string; // PENDENTE ou PARCIALMENTE_DISPENSADA
-  setor: Setor; // grupo do setor: define as cores
+  setor: Setor; // código do setor, igual ao do back-end
   setorNome: string; // nome legível do setor ("UTI Adulto", "Clínica Médica", "Enfermaria")
+  setorClasse: string; // sufixo da classe CSS do setor ("uti", "enfermaria", "clinica")
   leito: number; // número do leito (leito_id do back-end)
   paciente: string;
   medicamentos: string[]; // nomes (para exibir) dos itens que ainda faltam dispensar
@@ -43,13 +45,11 @@ const API_DISPENSACOES: string = `${API_BASE}/dispensacoes`;
 // Status que o back-end aceita para novas dispensações (dispensacao.repository: PENDENTE e PARCIALMENTE_DISPENSADA)
 const STATUS_NA_FILA: string[] = ["PENDENTE", "PARCIALMENTE_DISPENSADA"];
 
-// Setores que o back-end envia (enum SetorEnfermaria do prescricao.type) e como aparecem na tela.
-// OBS.: o back-end escreve "EMFERMARIA" (com M); "ENFERMARIA" também é aceito, caso corrijam lá.
-const NOMES_SETOR: Record<string, string> = {
-  UTI_ADULTO: "UTI Adulto",
-  CLINICA_MEDICA: "Clínica Médica",
-  EMFERMARIA: "Enfermaria",
-  ENFERMARIA: "Enfermaria",
+// Os 3 setores do back-end (enum SetorEnfermaria), o nome na tela e a classe de cor do card
+const INFO_SETOR: Record<Setor, { nome: string; classe: string }> = {
+  UTI_ADULTO: { nome: "UTI Adulto", classe: "uti" },
+  ENFERMARIA: { nome: "Enfermaria", classe: "enfermaria" },
+  CLINICA_MEDICA: { nome: "Clínica Médica", classe: "clinica" },
 };
 
 // ---------- Funções de apoio ----------
@@ -91,52 +91,77 @@ export function urlDaPrescricao(id: number): string {
   return `./dispensacao.html?prescricao=${id}`;
 }
 
-// ---------- Leitura do back-end ----------
-
-// Converte o setor do back-end no grupo da tela (UTI / Enfermaria) e no nome para exibir
-function interpretarSetor(bruto: unknown): { setor: Setor; nome: string } {
-  const texto = String(bruto ?? "").trim().toUpperCase();
-  const setor: Setor = texto.startsWith("UTI") ? "UTI" : "Enfermaria";
-  const nome =
-    NOMES_SETOR[texto] ??
-    (texto
-      ? texto
-          .replace(/_/g, " ")
-          .toLowerCase()
-          .replace(/(^|\s)\S/g, (letra) => letra.toUpperCase())
-      : "Setor não informado");
-  return { setor, nome };
+// Classe CSS do card de um setor: "prescricao--uti", "prescricao--enfermaria" ou "prescricao--clinica"
+export function classeDoSetor(setor: Setor): string {
+  return INFO_SETOR[setor].classe;
 }
 
-// Quanto de cada medicamento já foi dispensado em cada prescrição (vem do histórico de dispensações).
-// Chave: "<id da prescrição>|<nome do medicamento no formato do back-end>"
+// ---------- Leitura do back-end ----------
+
+// O back-end só aceita (e só grava) um dos 3 setores do enum, então aqui o valor é lido como veio.
+// Só tira espaços, acentos e maiúsculas por segurança ("UTI Adulto" -> "UTI_ADULTO").
+function interpretarSetor(bruto: unknown): Setor {
+  const normalizado = String(bruto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/[\s-]+/g, "_")
+    .toUpperCase();
+
+  if (normalizado in INFO_SETOR) return normalizado as Setor;
+
+  // Não deveria acontecer (o back-end valida o setor ao receber a prescrição)
+  console.warn(`Setor desconhecido enviado pelo back-end: "${String(bruto)}". Exibindo como Enfermaria.`);
+  return "ENFERMARIA";
+}
+
+// FALLBACK: só é usado se o back-end ainda não enviar "quantidade_dispensada" em cada item.
+// Calcula pelo histórico de dispensações (GET /dispensacoes) quanto de cada medicamento já saiu.
 async function buscarQuantidadesDispensadas(): Promise<Map<string, number>> {
   const resposta = await fetch(API_DISPENSACOES);
   if (!resposta.ok) throw new Error(`Falha ao listar dispensações (status ${resposta.status}).`);
   const dados: unknown = await resposta.json();
   const mapa = new Map<string, number>();
   if (!Array.isArray(dados)) return mapa;
-  (dados as Record<string, unknown>[]).forEach((linha) => {
-    const chave = `${Number(linha.prescricao_id)}|${chaveDoBackend(String(linha.medicamento_nome ?? ""))}`;
-    mapa.set(chave, (mapa.get(chave) ?? 0) + (Number(linha.quantidade) || 0));
+
+  (dados as Record<string, unknown>[]).forEach((dispensacao) => {
+    const prescricaoId = Number(dispensacao.prescricao_id);
+    const itens = Array.isArray(dispensacao.medicamentos) ? (dispensacao.medicamentos as Record<string, unknown>[]) : [];
+
+    itens.forEach((item) => {
+      const chave = `${prescricaoId}|${chaveDoBackend(String(item.medicamento_nome ?? ""))}`;
+      mapa.set(chave, (mapa.get(chave) ?? 0) + (Number(item.quantidade) || 0));
+    });
   });
   return mapa;
 }
 
+// Lê a lista de itens ("medicamentos") de uma prescrição bruta do back-end
+function itensBrutosDe(bruto: unknown): Record<string, unknown>[] {
+  const p = (typeof bruto === "object" && bruto !== null ? bruto : {}) as Record<string, unknown>;
+  return Array.isArray(p.medicamentos) ? (p.medicamentos as Record<string, unknown>[]) : [];
+}
+
+// true se o back-end NÃO mandou "quantidade_dispensada" em algum item (aí precisa do fallback pelo histórico)
+function faltaQuantidadeDispensada(bruto: unknown): boolean {
+  return itensBrutosDe(bruto).some((item) => item?.quantidade_dispensada === undefined);
+}
+
 // Converte uma prescrição do back-end (prescricao.repository) para o modelo usado na tela.
-// Formato que o back-end envia:
-//   { id, id_externo, leito_id, paciente, setor, data_emissao, data_recebimento, status,
-//     medicamentos: [{ id, medicamento_id, nome_medicamento, quantidade }] }
-function normalizarPrescricao(bruto: unknown, dispensadas: Map<string, number>): Prescricao {
+function normalizarPrescricao(bruto: unknown, historico: Map<string, number>): Prescricao {
   const p = (typeof bruto === "object" && bruto !== null ? bruto : {}) as Record<string, unknown>;
   const id = Number(p.id ?? 0);
 
-  const itensBrutos = Array.isArray(p.medicamentos) ? p.medicamentos : [];
-  const itens: ItemPrescricao[] = itensBrutos.map((m: unknown, indice: number) => {
-    const item = (typeof m === "object" && m !== null ? m : {}) as Record<string, unknown>;
+  const itens: ItemPrescricao[] = itensBrutosDe(bruto).map((item, indice) => {
     const nomeBruto = String(item.nome_medicamento ?? item.nome ?? "").trim();
     const quantidade = Number(item.quantidade ?? 0) || 0;
-    const dispensada = dispensadas.get(`${id}|${chaveDoBackend(nomeBruto)}`) ?? 0;
+
+    // Preferência: o valor calculado pelo próprio back-end (por item da prescrição)
+    const dispensada =
+      item.quantidade_dispensada !== undefined
+        ? Number(item.quantidade_dispensada) || 0
+        : (historico.get(`${id}|${chaveDoBackend(nomeBruto)}`) ?? 0);
+
     return {
       id: Number(item.id ?? indice + 1),
       medicamentoId: Number(item.medicamento_id) > 0 ? Number(item.medicamento_id) : undefined,
@@ -149,13 +174,16 @@ function normalizarPrescricao(bruto: unknown, dispensadas: Map<string, number>):
   });
 
   const data = new Date(String(p.data_recebimento ?? p.data_emissao ?? ""));
-  const { setor, nome } = interpretarSetor(p.setor);
+  const setor = interpretarSetor(p.setor);
+  const idExterno = Number(p.id_externo);
 
   return {
     id,
+    idExterno: Number.isInteger(idExterno) && idExterno > 0 ? idExterno : undefined,
     status: String(p.status ?? ""),
     setor,
-    setorNome: nome,
+    setorNome: INFO_SETOR[setor].nome,
+    setorClasse: INFO_SETOR[setor].classe,
     leito: Number(p.leito_id ?? 0),
     paciente: String(p.paciente ?? "").trim() || "Não informado",
     medicamentos: itens.filter((i) => i.restante > 0).map((i) => i.nome),
@@ -166,10 +194,7 @@ function normalizarPrescricao(bruto: unknown, dispensadas: Map<string, number>):
 
 // ---------- Funções usadas pelas páginas ----------
 
-// Devolve as prescrições a atender (PENDENTE e PARCIALMENTE_DISPENSADA), SEM limite de quantidade.
-// Só aparecem as que ainda têm algo a dispensar.
 export async function buscarPrescricoes(): Promise<Prescricao[]> {
-  // Uma consulta por status (o back-end aceita um status por vez), todas ao mesmo tempo
   const listas = await Promise.all(
     STATUS_NA_FILA.map(async (status): Promise<unknown[]> => {
       const resposta = await fetch(`${API_PRESCRICOES}?status=${encodeURIComponent(status)}`);
@@ -180,14 +205,13 @@ export async function buscarPrescricoes(): Promise<Prescricao[]> {
   );
   const brutas = ([] as unknown[]).concat(...listas);
 
-  // A lista de prescrições não informa o que já foi dispensado: para as parcialmente dispensadas,
-  // o front soma as quantidades do histórico de dispensações
-  const temParcial = brutas.some((b) => (b as Record<string, unknown>)?.status === "PARCIALMENTE_DISPENSADA");
-  const dispensadas = temParcial ? await buscarQuantidadesDispensadas() : new Map<string, number>();
+  // O histórico de dispensações só é buscado se o back-end não informou o que já foi dispensado
+  const precisaHistorico = brutas.some(faltaQuantidadeDispensada);
+  const historico = precisaHistorico ? await buscarQuantidadesDispensadas() : new Map<string, number>();
 
   const idsVistos = new Set<number>();
   return brutas
-    .map((b) => normalizarPrescricao(b, dispensadas))
+    .map((b) => normalizarPrescricao(b, historico))
     .filter((p) => {
       if (idsVistos.has(p.id)) return false;
       idsVistos.add(p.id);

@@ -17,7 +17,7 @@ function dataDeHojeNoFormatoDoBackend() {
     const mes = String(hoje.getMonth() + 1).padStart(2, "0");
     return `${dia}/${mes}/${hoje.getFullYear()}`;
 }
-// Pergunta ao back-end e conta as dispensações de hoje (cada dispensação pode ter várias linhas)
+// Pergunta ao back-end e conta as dispensações de hoje
 export async function contarDispensacoesHoje() {
     const resposta = await fetch(API_DISPENSACOES);
     if (!resposta.ok)
@@ -26,6 +26,7 @@ export async function contarDispensacoesHoje() {
     if (!Array.isArray(dados))
         return 0;
     const hoje = dataDeHojeNoFormatoDoBackend(); // a cada chamada pega o dia ATUAL (vira sozinho à meia-noite)
+    // O Set evita contar duas vezes o mesmo id (protege caso o back-end volte a mandar uma linha por item)
     const ids = new Set();
     dados.forEach((linha) => {
         if (String(linha.data_hora ?? "").startsWith(hoje))

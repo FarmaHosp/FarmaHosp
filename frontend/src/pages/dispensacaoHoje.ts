@@ -11,7 +11,8 @@ const API_DISPENSACOES: string = "https://farmahosp-bh74.onrender.com/dispensaco
 // De quanto em quanto tempo o número é conferido de novo
 const INTERVALO_KPI_MS: number = 30000;
 
-// Só precisamos de duas colunas de cada linha do histórico (o back-end envia uma linha por item dispensado)
+// Só precisamos de duas colunas de cada linha do histórico
+// (o back-end envia uma linha por dispensação, com os itens dentro de "medicamentos")
 interface LinhaHistorico {
   dispensacao_id: number;
   data_hora: string; // "DD/MM/YYYY, HH:MM:SS"
@@ -28,7 +29,7 @@ function dataDeHojeNoFormatoDoBackend(): string {
   return `${dia}/${mes}/${hoje.getFullYear()}`;
 }
 
-// Pergunta ao back-end e conta as dispensações de hoje (cada dispensação pode ter várias linhas)
+// Pergunta ao back-end e conta as dispensações de hoje
 export async function contarDispensacoesHoje(): Promise<number> {
   const resposta = await fetch(API_DISPENSACOES);
   if (!resposta.ok) throw new Error(`Falha ao listar dispensações (status ${resposta.status}).`);
@@ -37,6 +38,7 @@ export async function contarDispensacoesHoje(): Promise<number> {
   if (!Array.isArray(dados)) return 0;
 
   const hoje = dataDeHojeNoFormatoDoBackend(); // a cada chamada pega o dia ATUAL (vira sozinho à meia-noite)
+  // O Set evita contar duas vezes o mesmo id (protege caso o back-end volte a mandar uma linha por item)
   const ids = new Set<number>();
   (dados as LinhaHistorico[]).forEach((linha) => {
     if (String(linha.data_hora ?? "").startsWith(hoje)) ids.add(Number(linha.dispensacao_id));

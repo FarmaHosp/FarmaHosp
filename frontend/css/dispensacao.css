@@ -676,17 +676,16 @@ button:disabled {
 
 /* ============================================================
    TELA 1: PRESCRIÇÕES RECEBIDAS
+   (os nomes abaixo batem com o dispensacao.html)
    ============================================================ */
-.prescricoes-tela,
-.comandas-tela {
+.prescricoes-tela {
   max-width: 1440px;
   width: min(1400px, calc(100% - 3rem));
   margin: 0 auto;
   padding: 1.5rem;
 }
 
-.prescricoes-painel,
-.comandas-painel {
+.prescricoes-painel {
   min-height: 75vh;
   background: var(--painel);
   border: 1px solid var(--linha);
@@ -696,8 +695,7 @@ button:disabled {
   box-shadow: 0 6px 20px rgba(6, 29, 56, 0.06);
 }
 
-.prescricoes-cab,
-.comandas-cab {
+.prescricoes-cab {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -706,20 +704,18 @@ button:disabled {
   margin-bottom: 0.75rem;
 }
 
-.prescricoes-cab h2,
-.comandas-cab h2 {
+.prescricoes-cab h2 {
   margin: 0 0 0.25rem;
 }
 
-.prescricoes-cab p,
-.comandas-cab p {
+.prescricoes-cab p {
   margin: 0;
   color: var(--texto-suave);
   font-size: 0.92rem;
 }
 
-.prescricoes-selo,
-.comandas-selo {
+/* Selo vermelho "9 pendentes" */
+.prescricoes-selo {
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--erro-fundo);
@@ -730,25 +726,28 @@ button:disabled {
   white-space: nowrap;
 }
 
-.prescricoes-painel > .disp-aviso,
-.comandas-painel > .disp-aviso {
+.prescricoes-painel > .disp-aviso {
   min-height: 1.3rem;
   margin: 0 0 0.5rem;
   font-weight: 600;
   color: var(--texto-suave);
 }
 
-.prescricoes-grade,
-.comandas-grade {
+/* Grade que recebe os cards (até 4 por linha em tela larga, como no print) */
+.prescricoes-grade {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
   gap: 1rem;
 }
 
-/* ----- Cartão de prescrição recebida ----- */
-/* ALTERADO: "position: relative" para o ícone de alerta poder ficar no canto superior direito do card */
-button.prescricao-card,
-button.comanda {
+/* ----- Cartão de prescrição recebida -----
+   Classes geradas pelo dispensacao.ts:
+   prescricao, prescricao--uti, prescricao--clinica, prescricao--enfermaria,
+   prescricao--destaque, prescricao--alerta,
+   prescricao__cab, __fila, __tempo, __local, __setor, __paciente, __meds, __acao, __alerta */
+
+/* "position: relative" deixa o ícone de alerta ficar no canto superior direito do card */
+button.prescricao {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -766,43 +765,45 @@ button.comanda {
   transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
-button.prescricao-card:hover:not(:disabled),
-button.comanda:hover:not(:disabled) {
+button.prescricao:hover:not(:disabled) {
   background: #FFFFFF;
   color: var(--tinta);
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(6, 29, 56, 0.12);
 }
 
-.prescricao-card--uti,
-.comanda--uti {
+/* Faixa lateral: vermelha na UTI, azul na Clínica Médica e verde na Enfermaria */
+.prescricao--uti {
   border-left-color: var(--jj-vermelho);
 }
 
-.prescricao-card--enfermaria,
-.comanda--enfermaria {
-  border-left-color: var(--einstein-azul-brilho);
+.prescricao--clinica {
+  border-left-color: var(--einstein-azul);
 }
 
-.prescricao-card--destaque,
-.comanda--destaque {
+.prescricao--enfermaria {
+  border-left-color: var(--jj-verde);
+}
+
+/* Prescrição destacada vinda do Início (?prescricao=ID) */
+.prescricao--destaque {
   outline: 3px solid #D98200;
   outline-offset: 2px;
 }
 
-/* NOVO: card com medicamento em falta (ou só com lote vencido): fica amarelo */
-button.comanda.comanda--alerta {
+/* Card com medicamento em falta (ou só com lote vencido): fica amarelo */
+button.prescricao.prescricao--alerta {
   background: var(--alerta-fundo);
   border-color: #EBCB7A;
   border-left-color: #F5A524;
 }
 
-button.comanda.comanda--alerta:hover:not(:disabled) {
+button.prescricao.prescricao--alerta:hover:not(:disabled) {
   background: #FFEBBD;
 }
 
-/* NOVO: ícone de alerta (⚠) no canto superior direito do card amarelo */
-.comanda__alerta {
+/* Ícone de alerta (⚠) no canto superior direito do card amarelo */
+.prescricao__alerta {
   position: absolute;
   top: -11px;
   right: -11px;
@@ -818,14 +819,14 @@ button.comanda.comanda--alerta:hover:not(:disabled) {
   box-shadow: 0 3px 8px rgba(6, 29, 56, 0.28);
 }
 
-.comanda__alerta svg {
+.prescricao__alerta svg {
   display: block;
   width: 18px;
   height: 18px;
 }
 
-.prescricao-card__cab,
-.comanda__cab {
+/* Cabeçalho do card: "Prescrição nº 002", posição na fila e "há 2 h" */
+.prescricao__cab {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
@@ -834,8 +835,7 @@ button.comanda.comanda--alerta:hover:not(:disabled) {
   font-size: 0.92rem;
 }
 
-.prescricao-card__fila,
-.comanda__fila {
+.prescricao__fila {
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--einstein-gelo);
@@ -845,22 +845,20 @@ button.comanda.comanda--alerta:hover:not(:disabled) {
   font-weight: 700;
 }
 
-.prescricao-card__tempo,
-.comanda__tempo {
+.prescricao__tempo {
   margin-left: auto;
   color: var(--texto-suave);
   font-size: 0.78rem;
 }
 
-.prescricao-card__local,
-.comanda__local {
+/* Linha do setor (selo colorido) e do leito */
+.prescricao__local {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.prescricao-card__setor,
-.comanda__setor {
+.prescricao__setor {
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--einstein-azul);
@@ -870,19 +868,26 @@ button.comanda.comanda--alerta:hover:not(:disabled) {
   font-weight: 700;
 }
 
-.prescricao-card--uti .prescricao-card__setor,
-.comanda--uti .comanda__setor {
+/* Selo do setor: vermelho na UTI, azul na Clínica Médica, verde na Enfermaria */
+.prescricao--uti .prescricao__setor {
   background: var(--jj-vermelho);
 }
 
-.prescricao-card__paciente,
-.comanda__paciente {
+.prescricao--clinica .prescricao__setor {
+  background: var(--einstein-azul);
+}
+
+.prescricao--enfermaria .prescricao__setor {
+  background: var(--jj-verde);
+}
+
+.prescricao__paciente {
   margin: 0;
   font-size: 0.92rem;
 }
 
-.prescricao-card__meds,
-.comanda__meds {
+/* Lista de medicamentos em fonte monoespaçada, como no print */
+.prescricao__meds {
   margin: 0;
   padding-left: 1.1rem;
   font-family: ui-monospace, 'Cascadia Code', 'Courier New', monospace;
@@ -890,8 +895,7 @@ button.comanda.comanda--alerta:hover:not(:disabled) {
   color: var(--jj-carvao);
 }
 
-.prescricao-card__acao,
-.comanda__acao {
+.prescricao__acao {
   align-self: flex-end;
   margin-top: auto;
   color: var(--einstein-azul);
@@ -965,8 +969,7 @@ button.comanda.comanda--alerta:hover:not(:disabled) {
     max-height: 480px;
   }
 
-  .prescricoes-tela,
-  .comandas-tela {
+  .prescricoes-tela {
     padding: 1rem;
   }
 }

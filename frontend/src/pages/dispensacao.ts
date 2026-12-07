@@ -14,6 +14,7 @@
 import {
   buscarPrescricoes,
   chaveDoBackend,
+  classeDoSetor,
   ordenarPorPrioridade,
   tempoRelativo,
   type ItemPrescricao,
@@ -85,11 +86,20 @@ interface Medicamento {
   nomeBruto: string; // nome como está no back-end (é por ele que o back-end acha os lotes)
 }
 
+// Por que parte de um item NÃO poderá ser dispensada agora:
+//   "estoque"  -> não há saldo suficiente (sem lote ou saldo zerado/curto)
+//   "validade" -> há saldo físico, mas só em lotes VENCIDOS (bloqueados pela validade)
+//   "ambos"    -> falta saldo e ainda há unidades vencidas que não cobrem o que falta
+type MotivoFalta = "estoque" | "validade" | "ambos";
+
 // O que o back-end vai fazer com UM item da prescrição (prévia)
 interface ItemPlano {
   item: ItemPrescricao;
   retiradas: { medicamento: Medicamento; quantidade: number }[]; // lotes que serão usados, na ordem
   faltando: number; // quanto NÃO poderá ser dispensado agora (sem estoque válido suficiente)
+  motivo: MotivoFalta | null; // por que falta (null quando o item é totalmente atendido)
+  lotesVencidos: Medicamento[]; // lotes vencidos, com saldo, do mesmo medicamento
+  unidadesVencidas: number; // soma do saldo desses lotes vencidos
 }
 
 // Linha já validada, usada no check-in e no envio
@@ -166,11 +176,11 @@ function calcularSubtotal(preco: number, quantidade: number): number {
 // ---------- Referências aos elementos da tela ----------
 
 // Tela 1: fila de prescrições recebidas
-const telaPrescricoes = obter<HTMLElement>("tela-comandas");
-const gradePrescricoes = obter<HTMLElement>("grade-comandas");
-const contadorPrescricoes = obter<HTMLElement>("comandas-contador");
-const avisoPrescricoesFila = obter<HTMLElement>("aviso-comandas");
-const mensagemPrescricoes = obter<HTMLElement>("mensagem-comandas");
+const telaPrescricoes = obter<HTMLElement>("tela-prescricoes");
+const gradePrescricoes = obter<HTMLElement>("grade-prescricoes");
+const contadorPrescricoes = obter<HTMLElement>("prescricoes-contador");
+const avisoPrescricoesFila = obter<HTMLElement>("aviso-prescricoes");
+const mensagemPrescricoes = obter<HTMLElement>("mensagem-prescricoes");
 
 // Tela 2: dispensação
 const telaDispensar = obter<HTMLElement>("tela-dispensar");
@@ -178,7 +188,7 @@ const campoBuscaVitrine = obter<HTMLInputElement>("busca-vitrine");
 const avisoVitrine = obter<HTMLElement>("aviso-vitrine");
 const grade = obter<HTMLElement>("grade-medicamentos");
 
-const btnVoltarPrescricoes = obter<HTMLButtonElement>("btn-voltar-comandas");
+const btnVoltarPrescricoes = obter<HTMLButtonElement>("btn-voltar-prescricoes");
 const origemPrescricao = obter<HTMLElement>("prescricao-origem");
 // O Setor é um campo de texto somente leitura (igual a Leito e Paciente)
 const campoSetor = obter<HTMLInputElement>("setor");
@@ -219,6 +229,9 @@ if (resumoCheckinDl) {
 
 // Medicamentos que podem ser dispensados (dentro da validade e com saldo)
 let disponiveis: Medicamento[] = [];
+
+// TODOS os lotes do back-end (inclusive vencidos e sem saldo): usados só para explicar POR QUE falta estoque
+let todosLotes: Medicamento[] = [];
 
 // Vira true quando a lista de medicamentos chegou da API.
 // Enquanto for false, os cards não mostram alerta (senão todos pareceriam "em falta" durante o carregamento)
@@ -269,17 +282,14 @@ function mostrarMensagem(texto: string, erro: boolean = false): void {
 
 // Devolve os itens da prescrição que NÃO terão estoque válido suficiente (sem lote, só vencidos ou saldo curto).
 // Usa a mesma regra do back-end (planejarItens).
-function itensSemEstoque(p: Prescricao): string[] {
-  return planejarItens(p)
-    .filter((i) => i.faltando > 0)
-    .map((i) => `${i.item.nome} (faltam ${i.faltando})`);
+function itensComFalta(p: Prescricao): ItemPlano[] {
+  return planejarItens(p).filter((i) => i.faltando > 0);
 }
 
 // Cria o ícone de alerta (⚠) do canto superior direito do card
-function criarIconeAlerta(faltantes: string[]): HTMLElement {
-  const texto = `Estoque válido insuficiente: ${faltantes.join("; ")}`;
+function criarIconeAlerta(texto: string): HTMLElement {
   const icone = document.createElement("span");
-  icone.className = "comanda__alerta";
+  icone.className = "prescricao__alerta";
   icone.title = texto; // aparece ao passar o mouse
   icone.setAttribute("role", "img");
   icone.setAttribute("aria-label", texto);
@@ -308,29 +318,29 @@ function desenharPrescricoes(): void {
     // O cartão inteiro é um botão: clicar abre a dispensação da prescrição
     const cartaoPrescricao = document.createElement("button");
     cartaoPrescricao.type = "button";
-    cartaoPrescricao.className = `comanda comanda--${p.setor === "UTI" ? "uti" : "enfermaria"}`;
-    if (p.id === idDestacado) cartaoPrescricao.classList.add("comanda--destaque");
+    cartaoPrescricao.className = `prescricao prescricao--${classeDoSetor(p.setor)}`;
+    if (p.id === idDestacado) cartaoPrescricao.classList.add("prescricao--destaque");
     cartaoPrescricao.dataset.id = String(p.id);
 
     // Cabeçalho: número da prescrição, posição na fila e tempo de espera
     const cab = document.createElement("div");
-    cab.className = "comanda__cab";
+    cab.className = "prescricao__cab";
     const numero = document.createElement("strong");
     numero.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")}`;
     const fila = document.createElement("span");
-    fila.className = "comanda__fila";
+    fila.className = "prescricao__fila";
     fila.textContent = `${posicao + 1}º da fila`;
     const tempo = document.createElement("time");
-    tempo.className = "comanda__tempo";
+    tempo.className = "prescricao__tempo";
     tempo.dateTime = p.recebidaEm.toISOString();
     tempo.textContent = tempoRelativo(p.recebidaEm);
     cab.append(numero, fila, tempo);
 
     // Setor e leito
     const local = document.createElement("div");
-    local.className = "comanda__local";
+    local.className = "prescricao__local";
     const setor = document.createElement("span");
-    setor.className = "comanda__setor";
+    setor.className = "prescricao__setor";
     setor.textContent = p.setorNome;
     const leito = document.createElement("strong");
     leito.textContent = `Leito ${String(p.leito).padStart(2, "0")}`;
@@ -338,7 +348,7 @@ function desenharPrescricoes(): void {
 
     // Paciente
     const paciente = document.createElement("p");
-    paciente.className = "comanda__paciente";
+    paciente.className = "prescricao__paciente";
     paciente.append("Paciente: ");
     const nomePaciente = document.createElement("strong");
     nomePaciente.textContent = p.paciente;
@@ -346,7 +356,7 @@ function desenharPrescricoes(): void {
 
     // Medicamentos prescritos
     const meds = document.createElement("ul");
-    meds.className = "comanda__meds";
+    meds.className = "prescricao__meds";
     p.itens
       .filter((i) => i.restante > 0)
       .forEach((i) => {
@@ -356,16 +366,16 @@ function desenharPrescricoes(): void {
       });
 
     const acao = document.createElement("span");
-    acao.className = "comanda__acao";
+    acao.className = "prescricao__acao";
     acao.textContent = "Clique para dispensar →";
 
     cartaoPrescricao.append(cab, local, paciente, meds, acao);
 
     // Se algum medicamento não tem estoque válido suficiente, o card fica amarelo e ganha o ícone de alerta
-    const faltantes = medicamentosCarregados ? itensSemEstoque(p) : [];
-    if (faltantes.length > 0) {
-      cartaoPrescricao.classList.add("comanda--alerta");
-      cartaoPrescricao.appendChild(criarIconeAlerta(faltantes));
+    const faltas = medicamentosCarregados ? itensComFalta(p) : [];
+    if (faltas.length > 0) {
+      cartaoPrescricao.classList.add("prescricao--alerta");
+      cartaoPrescricao.appendChild(criarIconeAlerta(faltas.map(textoFalta).join("; ")));
     }
 
     cartaoPrescricao.addEventListener("click", () => void abrirDispensacao(p));
@@ -373,7 +383,7 @@ function desenharPrescricoes(): void {
   });
 
   // Se o usuário veio de um card do Início, rola até a prescrição dele
-  gradePrescricoes.querySelector(".comanda--destaque")?.scrollIntoView({ block: "center" });
+  gradePrescricoes.querySelector(".prescricao--destaque")?.scrollIntoView({ block: "center" });
 }
 
 // Busca as prescrições no back-end e redesenha a fila
@@ -425,6 +435,7 @@ async function carregarMedicamentos(): Promise<void> {
     const resposta = await fetch(API_MEDICAMENTOS);
     if (!resposta.ok) throw new Error(`Falha ao listar (status ${resposta.status}).`);
     const dados = (await resposta.json()) as MedicamentoAPI[];
+    todosLotes = dados.map(deAPI);
     disponiveis = filtrarDisponiveis(dados);
     medicamentosCarregados = true; // agora os alertas da fila já podem ser calculados
     avisoVitrine.textContent = "";
@@ -514,8 +525,54 @@ function planejarItens(p: Prescricao): ItemPlano[] {
         saldo.set(lote.id, atual - quantidade);
         falta -= quantidade;
       }
-      return { item, retiradas, faltando: falta };
+      return { item, retiradas, faltando: falta, ...diagnosticarFalta(item, falta) };
     });
+}
+
+// Explica POR QUE falta (ou não): olha todos os lotes do medicamento, inclusive os vencidos.
+// - sem unidades vencidas        -> "estoque"  (falta saldo de verdade)
+// - vencidas cobrem o que falta  -> "validade" (o saldo existe, mas está bloqueado por vencimento)
+// - vencidas cobrem só parte     -> "ambos"
+function diagnosticarFalta(
+  item: ItemPrescricao,
+  falta: number,
+): Pick<ItemPlano, "motivo" | "lotesVencidos" | "unidadesVencidas"> {
+  if (falta <= 0) return { motivo: null, lotesVencidos: [], unidadesVencidas: 0 };
+
+  const chave = chaveDoBackend(item.nomeBruto);
+  const lotesVencidos = todosLotes
+    .filter((m) => chaveDoBackend(m.nomeBruto) === chave && m.estoque > 0 && calcularSituacao(m.validade) === "vencido")
+    .sort((a, b) => a.validade.slice(0, 10).localeCompare(b.validade.slice(0, 10)) || a.id - b.id);
+  const unidadesVencidas = lotesVencidos.reduce((soma, m) => soma + m.estoque, 0);
+
+  let motivo: MotivoFalta;
+  if (unidadesVencidas === 0) motivo = "estoque";
+  else if (unidadesVencidas >= falta) motivo = "validade";
+  else motivo = "ambos";
+
+  return { motivo, lotesVencidos, unidadesVencidas };
+}
+
+// Frase única para um item com falta (usada no ícone do card, no aviso e na lista da dispensação)
+// "Paracetamol 500mg: sem estoque (faltam 10 un.)"
+// "Amoxicilina 500mg: bloqueado por validade — lote LOT-01 vencido em 31/10/2026, 20 un. (faltam 15 un.)"
+function textoFalta(p: ItemPlano): string {
+  const nome = p.item.nome;
+  const vencidos = p.lotesVencidos
+    .map((m) => `lote ${m.lote} vencido em ${formatarData(m.validade)}, ${m.estoque} un.`)
+    .join("; ");
+  const tinhaRetirada = p.retiradas.length > 0;
+
+  switch (p.motivo) {
+    case "validade":
+      return `${nome}: bloqueado por validade — ${vencidos} (faltam ${p.faltando} un.)`;
+    case "ambos":
+      return `${nome}: estoque insuficiente e ${p.unidadesVencidas} un. bloqueadas por validade — ${vencidos} (faltam ${p.faltando} un.)`;
+    default:
+      return tinhaRetirada
+        ? `${nome}: estoque insuficiente (faltam ${p.faltando} un.)`
+        : `${nome}: sem estoque (faltam ${p.faltando} un.)`;
+  }
 }
 
 // Soma de todos os subtotais da prévia
@@ -533,15 +590,22 @@ function atualizarTotal(): void {
 
 // Mostra, dentro da prescrição, o aviso do que não será dispensado por falta de estoque
 function atualizarAvisoPrescricao(): void {
-  const faltantes = plano.filter((p) => p.faltando > 0).map((p) => `${p.item.nome} (faltam ${p.faltando})`);
-  if (faltantes.length === 0) {
-    avisoPrescricao.textContent = "";
-    return;
-  }
+  const faltantes = plano.filter((p) => p.faltando > 0).map(textoFalta);
+  avisoPrescricao.replaceChildren();
+  if (faltantes.length === 0) return;
+
   const algumaRetirada = plano.some((p) => p.retiradas.length > 0);
-  avisoPrescricao.textContent = algumaRetirada
-    ? `Estoque válido insuficiente para: ${faltantes.join("; ")}. Será feita uma dispensação PARCIAL; o restante continua pendente.`
-    : `Sem estoque válido para: ${faltantes.join("; ")}. Não há o que dispensar agora.`;
+  const titulo = algumaRetirada
+    ? "Dispensação PARCIAL, o restante continua pendente:"
+    : "Não há o que dispensar agora:";
+
+  // Título, uma linha em branco e depois um item por linha (";" no fim de cada um, "." no último)
+  avisoPrescricao.append(titulo, document.createElement("br"), document.createElement("br"));
+  faltantes.forEach((texto, indice) => {
+    const ultimo = indice === faltantes.length - 1;
+    avisoPrescricao.append(`${texto}${ultimo ? "." : ";"}`);
+    if (!ultimo) avisoPrescricao.appendChild(document.createElement("br"));
+  });
 }
 
 // Desenha a lista "Medicamentos Selecionados" (prévia dos lotes que serão usados).
@@ -561,7 +625,8 @@ function desenharCarrinho(): void {
     return;
   }
 
-  plano.forEach(({ item, retiradas, faltando }) => {
+  plano.forEach((itemPlano) => {
+    const { item, retiradas, faltando } = itemPlano;
     // Resumo do que foi prescrito para este item
     const detalheItem = item.dispensada > 0 ? ` · já dispensado ${item.dispensada} de ${item.quantidade}` : "";
     const rotuloItem = `Prescrito: ${item.restante} un.${detalheItem}`;
@@ -610,10 +675,7 @@ function desenharCarrinho(): void {
     if (faltando > 0) {
       const aviso = document.createElement("li");
       aviso.className = "vazio";
-      aviso.textContent =
-        retiradas.length === 0
-          ? `${item.nome}: sem lote válido em estoque (faltam ${faltando} un.).`
-          : `${item.nome}: faltam ${faltando} un. por falta de estoque válido.`;
+      aviso.textContent = `${textoFalta(itemPlano)}.`;
       listaCarrinho.appendChild(aviso);
     }
   });
@@ -681,7 +743,8 @@ function validarPrescricao(): { erro: string } | ResumoCheckin {
     })),
   );
   if (linhas.length === 0) {
-    return { erro: "Nenhum medicamento da prescrição tem lote válido em estoque. Não há o que dispensar." };
+    const motivos = plano.filter((p) => p.faltando > 0).map(textoFalta).join("; ");
+    return { erro: `Não há o que dispensar agora. ${motivos}.` };
   }
 
   const total = linhas.reduce((soma, l) => soma + l.subtotal, 0);
