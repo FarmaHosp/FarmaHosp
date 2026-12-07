@@ -38,17 +38,17 @@ interface Categoria {
 }
 
 const CATEGORIAS: Categoria[] = [
-  { nome: "Antibióticos", cor: "#0a7cff", palavras: ["amoxicilina", "clavulanato", "ceftriaxona", "meropenem", "vancomicina", "piperacilina", "tazobactam", "cefalexina", "azitromicina", "ciprofloxacino"] },
+  { nome: "Antibióticos", cor: "#008deb", palavras: ["amoxicilina", "clavulanato", "ceftriaxona", "meropenem", "vancomicina", "piperacilina", "tazobactam", "cefalexina", "azitromicina", "ciprofloxacino"] },
   // Alteplase é trombolítico; foi agrupado aqui por afinidade 
-  { nome: "Anticoagulantes", cor: "#8f1218", palavras: ["enoxaparina", "heparina", "alteplase", "varfarina"] },
-  { nome: "Analgésicos", cor: "#13c8f5", palavras: ["dipirona", "paracetamol", "tramadol", "morfina", "fentanila", "cetoprofeno", "ibuprofeno"] },
+  { nome: "Anticoagulantes", cor: "#681d21", palavras: ["enoxaparina", "heparina", "alteplase", "varfarina"] },
+  { nome: "Analgésicos", cor: "#00c2f3", palavras: ["dipirona", "paracetamol", "tramadol", "morfina", "fentanila", "cetoprofeno", "ibuprofeno"] },
   { nome: "Sedativos e anestésicos", cor: "#5b6b8c", palavras: ["midazolam", "propofol", "diazepam", "cetamina"] },
-  { nome: "Cardiovasculares", cor: "#1d6b3a", palavras: ["noradrenalina", "adrenalina", "atropina", "amiodarona", "furosemida"] },
-  { nome: "Corticoides", cor: "#3f8f6b", palavras: ["hidrocortisona", "dexametasona", "prednisona", "metilprednisolona"] },
-  { nome: "Gastrointestinais", cor: "#6fb7e9", palavras: ["omeprazol", "ondansetrona", "metoclopramida", "buscopan", "escopolamina"] },
-  { nome: "Soluções e eletrólitos", cor: "#14323a", palavras: ["soro", "ringer", "glicose", "cloreto"] },
-  { nome: "Hormônios", cor: "#ff7b0f", palavras: ["insulina"] },
-  { nome: "Hemoderivados", cor: "#b9c4cf", palavras: ["albumina", "imunoglobulina"] },
+  { nome: "Cardiovasculares", cor: "#0011ff", palavras: ["noradrenalina", "adrenalina", "atropina", "amiodarona", "furosemida"] },
+  { nome: "Corticoides", cor: "#000277", palavras: ["hidrocortisona", "dexametasona", "prednisona", "metilprednisolona"] },
+  { nome: "Gastrointestinais", cor: "#992c2c", palavras: ["omeprazol", "ondansetrona", "metoclopramida", "buscopan", "escopolamina"] },
+  { nome: "Soluções e eletrólitos", cor: "#353535", palavras: ["soro", "ringer", "glicose", "cloreto"] },
+  { nome: "Hormônios", cor: "#2e0000", palavras: ["insulina"] },
+  { nome: "Hemoderivados", cor: "#ff0000", palavras: ["albumina", "imunoglobulina"] },
 ];
 
 const CATEGORIA_OUTROS: Categoria = { nome: "Outros", cor: "#d3dcd9", palavras: [] };

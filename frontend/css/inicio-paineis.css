@@ -409,3 +409,106 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================
+   RESPONSIVIDADE (inicio-paineis.css)
+   Ajustes para notebook pequeno, tablet e celular.
+   Fica no FIM do arquivo de propósito: como vem por último,
+   estas regras têm prioridade sobre as anteriores.
+   Pontos de quebra usados: 1180px, 900px, 520px (e altura 720px)
+   ============================================================ */
+
+/* ----- De 901px a 1180px: os dois quadros ficam com a mesma largura ----- */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .paineis {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rosca__grafico {
+    flex-basis: min(280px, 100%);
+    width: min(280px, 100%);
+  }
+}
+
+/* ----- Telas baixas (notebook com pouca altura) -----
+   Antes a página era travada na altura da tela e o conteúdo era cortado.
+   Agora, se a tela for baixa, a página volta a rolar normalmente. */
+@media (min-width: 901px) and (max-height: 720px) {
+  html,
+  body {
+    height: auto;
+  }
+
+  body {
+    overflow: auto;
+  }
+
+  .paineis {
+    flex: none;
+    min-height: 560px;
+  }
+
+  .painel {
+    height: auto;
+  }
+
+  .prescricoes {
+    max-height: 460px;
+  }
+}
+
+/* ----- Tablet em pé e celular (até 900px) ----- */
+@media (max-width: 900px) {
+  .rosca__grafico {
+    flex-basis: min(320px, 100%);
+    width: min(320px, 100%);
+  }
+
+  /* Empilhados, a legenda não precisa de rolagem própria */
+  .rosca__legenda {
+    max-height: none;
+  }
+}
+
+/* ----- Celular (até 520px) ----- */
+@media (max-width: 520px) {
+  .painel {
+    padding: 1rem;
+  }
+
+  .painel__titulo {
+    font-size: 1.02rem;
+  }
+
+  .rosca {
+    gap: 1rem;
+  }
+
+  .rosca__centro strong {
+    font-size: 1.4rem;
+  }
+
+  .rosca__legenda li {
+    gap: 0.4rem;
+    font-size: 0.85rem;
+  }
+
+  .rosca__pct {
+    min-width: 3rem;
+  }
+
+  .presc__link {
+    padding: 0.7rem 0.8rem;
+  }
+
+  /* O "há X min" desce para a linha de baixo em vez de espremer o resto */
+  .presc__tempo {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .prescricoes {
+    max-height: 380px;
+  }
+}

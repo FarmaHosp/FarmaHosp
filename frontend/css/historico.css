@@ -1,4 +1,3 @@
-
 /* ========================================
    FARMAHOSP - HISTÓRICO
    Estilos da página de histórico
@@ -1206,4 +1205,78 @@
         transition-duration: 0.01ms !important;
     }
 
+}
+
+
+/* ============================================================
+   RESPONSIVIDADE (historico.css)
+   Ajustes para notebook pequeno, tablet e celular.
+   Fica no FIM do arquivo de propósito: como vem por último,
+   estas regras têm prioridade sobre as anteriores.
+   Pontos de quebra usados: 900px, 700px, 520px, 380px
+   ============================================================ */
+
+/* Rolagem suave da tabela no celular */
+.historico .tabela-container {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ----- Tablet em pé (701px a 900px) ----- */
+@media (min-width: 701px) and (max-width: 900px) {
+  .historico {
+    padding: 1.25rem 1.25rem 2rem;
+  }
+
+  .historico .topo {
+    margin-bottom: 1.25rem;
+  }
+}
+
+/* ----- Janelas (detalhes e exportação) no celular (até 520px) ----- */
+@media (max-width: 520px) {
+  .historico .modal-cabecalho {
+    padding: 16px;
+  }
+
+  .historico .modal-cabecalho h2 {
+    font-size: 1.15rem;
+  }
+
+  .historico #detalhes-dispensacao {
+    padding: 16px;
+  }
+
+  .historico .exportacao-cabecalho {
+    padding: 18px 16px 14px;
+  }
+
+  .historico .exportacao-resumo {
+    margin: 0 16px;
+  }
+
+  .historico .exportacao-opcoes {
+    padding: 14px 16px 6px;
+  }
+
+  .historico .exportacao-rodape {
+    padding: 10px 16px 16px;
+  }
+}
+
+/* ----- Celulares bem pequenos (até 380px) ----- */
+@media (max-width: 380px) {
+  .historico .indicadores article strong {
+    font-size: 1.2rem;
+  }
+
+  .historico .topo h1 {
+    font-size: 1.3rem;
+  }
+}
+
+/* ----- Telas de toque: botão "Detalhes" mais fácil de tocar ----- */
+@media (pointer: coarse) {
+  .historico .btn-detalhes {
+    min-height: 38px;
+  }
 }

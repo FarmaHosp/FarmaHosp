@@ -574,3 +574,175 @@ tbody tr:hover {
 .menu-usuario__opcoes button {
     color: #dc4545;
 }
+
+
+/* ============================================================
+   RESPONSIVIDADE (global.css)
+   Ajustes para notebook pequeno, tablet e celular.
+   Fica no FIM do arquivo de propósito: como vem por último,
+   estas regras têm prioridade sobre as anteriores.
+   Pontos de quebra usados: 1024px, 820px, 600px, 380px
+   ============================================================ */
+
+/* Imagens e vídeos nunca ficam maiores que o espaço onde estão */
+img,
+video {
+  max-width: 100%;
+}
+
+/* Impede o celular de aumentar o texto sozinho ao girar a tela */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ----- Notebook pequeno / tablet deitado (até 1024px) ----- */
+@media (max-width: 1024px) {
+  /* Cabeçalho um pouco mais compacto */
+  .cabecalho__container {
+    padding: 0.75rem 1.25rem;
+    gap: 1rem;
+  }
+
+  .cabecalho .menu {
+    gap: 1rem;
+  }
+
+  .cabecalho .menu__link {
+    padding: 0.5rem 0.9rem;
+    font-size: 0.9rem;
+  }
+
+  .container {
+    padding: 16px;
+  }
+}
+
+/* ----- Tablet em pé e celular (até 820px) -----
+   O menu fica NA HORIZONTAL, dentro do cabeçalho: a logo na 1ª linha
+   e os links (Início, Catálogo, Dispensação, Histórico + ícone do
+   usuário) na 2ª linha. O !important garante que estas regras vençam
+   qualquer regra de menu "vertical/flutuante" que esteja no navbar.css. */
+@media (max-width: 820px) {
+  /* O cabeçalho cresce para caber as duas linhas (sem altura fixa) */
+  .cabecalho {
+    height: auto !important;
+    overflow: visible;
+  }
+
+  .cabecalho__container {
+    flex-wrap: wrap;
+    height: auto !important;
+    row-gap: 0.5rem;
+    padding: 0.6rem 1rem;
+  }
+
+  /* Menu: volta para o fluxo normal da página (nada de flutuar por cima do conteúdo) */
+  .cabecalho .menu {
+    position: static !important;
+    display: flex !important;
+    flex: 1 1 100%;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.5rem;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* Links lado a lado; se faltar espaço, quebram para a linha de baixo */
+  .cabecalho .menu__lista {
+    display: flex !important;
+    flex: 1 1 auto;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    min-width: 0;
+    gap: 0.2rem;
+  }
+
+  .cabecalho .menu__lista li {
+    display: block;
+  }
+
+  /* Ícone do usuário continua na mesma linha dos links */
+  .cabecalho .menu-usuario {
+    flex-shrink: 0;
+  }
+}
+
+/* ----- Celular (até 600px) ----- */
+@media (max-width: 600px) {
+  .cabecalho .marca__nome {
+    font-size: 1.25rem;
+  }
+
+  .cabecalho .marca__logo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .cabecalho .menu__link {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.85rem;
+  }
+
+  /* O painel do usuário nunca passa da largura da tela */
+  .menu-usuario__painel {
+    width: min(230px, calc(100vw - 1.5rem));
+  }
+
+  .container {
+    padding: 12px;
+  }
+
+  .cartao {
+    padding: 14px;
+  }
+
+  th,
+  td {
+    padding: 8px 10px;
+  }
+
+  /* 16px nos campos evita o zoom automático do iPhone ao tocar no campo */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Rodapé em coluna */
+  .rodape-site__interno {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1rem;
+  }
+
+  .rodape-site__links {
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+  }
+}
+
+/* ----- Celulares estreitos (até 420px): tudo cabe numa linha só ----- */
+@media (max-width: 420px) {
+  .cabecalho .menu__link {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  .menu-usuario__botao {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ----- Celulares bem pequenos (até 380px) ----- */
+@media (max-width: 380px) {
+  .cabecalho .marca__nome {
+    font-size: 1.1rem;
+  }
+}
