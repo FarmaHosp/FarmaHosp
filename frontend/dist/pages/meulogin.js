@@ -1,5 +1,6 @@
-const CHAVE_SESSAO = "farmahosp_usuario_logado";
-const ROTA_SAIDA = "./index.html";
+// ALTERAÇÃO: a chave da sessão e a rota de saída vêm do config central
+// (antes eram constantes soltas aqui, duplicadas em outros arquivos)
+import { CHAVE_SESSAO, ROTA_LOGIN } from "./config.js";
 function obterIniciais(nome) {
     const partes = nome.trim().split(/\s+/).filter(Boolean);
     if (partes.length === 0)
@@ -37,7 +38,7 @@ function encerrarSessao(evento) {
     catch {
         // Ignora falhas de limpeza
     }
-    window.location.href = ROTA_SAIDA;
+    window.location.href = ROTA_LOGIN;
 }
 // Esconde o campo (e, se for uma linha só dele, o rótulo junto)
 function esconderCampo(elemento) {
@@ -51,7 +52,7 @@ function iniciarMeuLogin() {
     const usuario = carregarUsuario();
     // Sem login válido não há o que mostrar: volta para a tela de login
     if (!usuario) {
-        window.location.href = ROTA_SAIDA;
+        window.location.href = ROTA_LOGIN;
         return;
     }
     const elIniciais = document.getElementById("usuario-iniciais");
@@ -82,4 +83,3 @@ if (document.readyState === "loading") {
 else {
     iniciarMeuLogin();
 }
-export {};

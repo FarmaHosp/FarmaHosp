@@ -16,19 +16,19 @@ const INTERVALO_ATUALIZACAO_MS = 15000;
 //Início pergunta ao back-end se chegaram prescrições novas (1 minuto)
 const INTERVALO_PRESCRICOES_MS = 60000;
 const CATEGORIAS = [
-    { nome: "Antibióticos", cor: "#008deb", palavras: ["amoxicilina", "clavulanato", "ceftriaxona", "meropenem", "vancomicina", "piperacilina", "tazobactam", "cefalexina", "azitromicina", "ciprofloxacino"] },
+    { nome: "Antibióticos", cor: "#7A0404", palavras: ["amoxicilina", "clavulanato", "ceftriaxona", "meropenem", "vancomicina", "piperacilina", "tazobactam", "cefalexina", "azitromicina", "ciprofloxacino"] },
     // Alteplase é trombolítico; foi agrupado aqui por afinidade 
-    { nome: "Anticoagulantes", cor: "#681d21", palavras: ["enoxaparina", "heparina", "alteplase", "varfarina"] },
-    { nome: "Analgésicos", cor: "#00c2f3", palavras: ["dipirona", "paracetamol", "tramadol", "morfina", "fentanila", "cetoprofeno", "ibuprofeno"] },
-    { nome: "Sedativos e anestésicos", cor: "#5b6b8c", palavras: ["midazolam", "propofol", "diazepam", "cetamina"] },
-    { nome: "Cardiovasculares", cor: "#0011ff", palavras: ["noradrenalina", "adrenalina", "atropina", "amiodarona", "furosemida"] },
-    { nome: "Corticoides", cor: "#000277", palavras: ["hidrocortisona", "dexametasona", "prednisona", "metilprednisolona"] },
-    { nome: "Gastrointestinais", cor: "#992c2c", palavras: ["omeprazol", "ondansetrona", "metoclopramida", "buscopan", "escopolamina"] },
-    { nome: "Soluções e eletrólitos", cor: "#353535", palavras: ["soro", "ringer", "glicose", "cloreto"] },
-    { nome: "Hormônios", cor: "#2e0000", palavras: ["insulina"] },
-    { nome: "Hemoderivados", cor: "#ff0000", palavras: ["albumina", "imunoglobulina"] },
+    { nome: "Anticoagulantes", cor: "#0E4A8A", palavras: ["enoxaparina", "heparina", "alteplase", "varfarina"] },
+    { nome: "Analgésicos", cor: "#B91C1C", palavras: ["dipirona", "paracetamol", "tramadol", "morfina", "fentanila", "cetoprofeno", "ibuprofeno"] },
+    { nome: "Sedativos e anestésicos", cor: "#1D7CE0", palavras: ["midazolam", "propofol", "diazepam", "cetamina"] },
+    { nome: "Cardiovasculares", cor: "#EF4444", palavras: ["noradrenalina", "adrenalina", "atropina", "amiodarona", "furosemida"] },
+    { nome: "Corticoides", cor: "#4DA6FF", palavras: ["hidrocortisona", "dexametasona", "prednisona", "metilprednisolona"] },
+    { nome: "Gastrointestinais", cor: "#5C0714", palavras: ["omeprazol", "ondansetrona", "metoclopramida", "buscopan", "escopolamina"] },
+    { nome: "Soluções e eletrólitos", cor: "#082F5B", palavras: ["soro", "ringer", "glicose", "cloreto"] },
+    { nome: "Hormônios", cor: "#C82848", palavras: ["insulina"] },
+    { nome: "Hemoderivados", cor: "#3B88C3", palavras: ["albumina", "imunoglobulina"] },
 ];
-const CATEGORIA_OUTROS = { nome: "Outros", cor: "#d3dcd9", palavras: [] };
+const CATEGORIA_OUTROS = { nome: "Outros", cor: "#94A3B8", palavras: [] };
 // ---------- Funções de apoio ----------
 // Busca um elemento pelo id e avisa com clareza se ele não existir no HTML
 function obter(id) {

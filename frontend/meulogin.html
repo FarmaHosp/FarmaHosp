@@ -21,15 +21,60 @@
       <!-- O relógio (data e hora) é criado aqui, no meio, pelo relogio.js -->
 
       <!-- Navegação -->
+      <!-- ALTERAÇÃO: cabeçalho idêntico ao das outras páginas.
+           Antes havia um link solto "Meu Login" e não existia o menu do usuário nem o #btn-sair.
+           Agora o acesso à conta é feito pelo ícone do usuário, como no resto do sistema. -->
       <nav class="menu" aria-label="Navegação principal">
         <ul class="menu__lista">
           <li><a class="menu__link" href="./inicio.html">Início</a></li>
           <li><a class="menu__link" href="./catalogo.html">Catálogo</a></li>
           <li><a class="menu__link" href="./dispensacao.html">Dispensação</a></li>
           <li><a class="menu__link" href="./historico.html">Histórico</a></li>
-          <li><a class="menu__link menu__link--ativo" href="./meulogin.html" aria-current="page">Meu Login</a></li>
-        </ul>
+          <li class="menu-usuario">
+            <details class="menu-usuario__dropdown">
+              <summary
+                class="menu-usuario__botao"
+                aria-label="Abrir menu do usuário"
+                title="Menu do usuário"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="23"
+                  height="23"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="8" r="4"/>
+                  <path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
+                </svg>
+              </summary>
 
+              <div class="menu-usuario__painel">
+                <div class="menu-usuario__cabecalho">
+                  <strong>Minha conta</strong>
+                  <span>Gerencie seu acesso</span>
+                </div>
+
+                <div class="menu-usuario__opcoes">
+                  <!-- Página atual: marcada com aria-current -->
+                  <a href="./meulogin.html" aria-current="page">
+                    <span>⚙</span>
+                    Configurações
+                  </a>
+
+                  <button type="button" id="btn-sair">
+                    <span>↪</span>
+                    Sair
+                  </button>
+                </div>
+              </div>
+            </details>
+          </li>
+        </ul>
       </nav>
     </div>
   </header>

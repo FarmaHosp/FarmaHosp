@@ -1,12 +1,13 @@
+// ALTERAÇÃO: a chave da sessão e a rota de saída vêm do config central
+// (antes eram constantes soltas aqui, duplicadas em outros arquivos)
+import { CHAVE_SESSAO, ROTA_LOGIN } from "./config.js";
+
 // Dados que o back-end devolve no login (POST /funcionarios/login -> funcionario)
 interface DadosUsuario {
   id: number;
   nome: string;
   matricula: string;
 }
-
-const CHAVE_SESSAO = "farmahosp_usuario_logado";
-const ROTA_SAIDA = "./index.html";
 
 function obterIniciais(nome: string): string {
   const partes = nome.trim().split(/\s+/).filter(Boolean);
@@ -42,7 +43,7 @@ function encerrarSessao(evento?: Event): void {
   } catch {
     // Ignora falhas de limpeza
   }
-  window.location.href = ROTA_SAIDA;
+  window.location.href = ROTA_LOGIN;
 }
 
 // Esconde o campo (e, se for uma linha só dele, o rótulo junto)
@@ -58,7 +59,7 @@ function iniciarMeuLogin(): void {
 
   // Sem login válido não há o que mostrar: volta para a tela de login
   if (!usuario) {
-    window.location.href = ROTA_SAIDA;
+    window.location.href = ROTA_LOGIN;
     return;
   }
 
