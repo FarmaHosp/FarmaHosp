@@ -2,13 +2,26 @@
 <html lang="pt-BR"> 
 <head> 
   <meta charset="UTF-8" /> 
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> 
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- DARK MODE: aplica o tema salvo ANTES da página aparecer (evita o flash branco).
+       Se o usuário nunca escolheu, segue o tema do sistema operacional. -->
+  <script>
+    (function () {
+      try {
+        var salvo = localStorage.getItem('farmahosp-tema');
+        var escuro = salvo ? salvo === 'escuro' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (escuro) document.documentElement.setAttribute('data-tema', 'escuro');
+      } catch (e) { /* sem localStorage: fica no tema claro */ }
+    })();
+  </script> 
   <title>Início</title> 
   <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
   <link rel="stylesheet" href="./css/global.css" /> 
   <link rel="stylesheet" href="./css/inicio.css" /> 
   <link rel="stylesheet" href="./css/funcionalidades.css">
   <link rel="stylesheet" href="./css/inicio-paineis.css" />
+  <!-- DARK MODE: deve ser o ÚLTIMO CSS da página, para sobrescrever as cores antigas -->
+  <link rel="stylesheet" href="./css/tema-escuro.css" />
 </head>
 <body> 
 <header class="cabecalho">
@@ -60,6 +73,12 @@
                                         <span>⚙</span>
                                         Configurações
                                     </a>
+
+                                    <!-- DARK MODE: botão que alterna entre modo claro e escuro -->
+                                    <button type="button" class="menu-usuario__tema" id="btn-tema" data-alternar-tema aria-pressed="false">
+                                      <span data-tema-icone>☾</span>
+                                      <span data-tema-texto>Modo escuro</span>
+                                    </button>
 
                                     <button type="button" id="btn-sair">
                                         <span>↪</span>
@@ -149,5 +168,8 @@
   <script type="module" src="./dist/pages/relogio.js"></script>
   <script type="module" src="./dist/pages/inicio.js"></script>
   <script src="./dist/pages/funcionalidades.js"></script>
+
+  <!-- DARK MODE: botão de alternar tema -->
+  <script type="module" src="./dist/pages/tema.js"></script>
 </body>
 </html>
