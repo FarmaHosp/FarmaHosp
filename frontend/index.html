@@ -3,6 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- DARK MODE: aplica o tema salvo ANTES da página aparecer (evita o flash branco).
+       Se o usuário nunca escolheu, segue o tema do sistema operacional. -->
+  <script>
+    (function () {
+      try {
+        var salvo = localStorage.getItem('farmahosp-tema');
+        var escuro = salvo ? salvo === 'escuro' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (escuro) document.documentElement.setAttribute('data-tema', 'escuro');
+      } catch (e) { /* sem localStorage: fica no tema claro */ }
+    })();
+  </script>
   <meta name="description" content="Acesse o FarmaHosp, sistema de dispensação de medicamentos hospitalar.">
   <title>Entrar | FarmaHosp</title>
   <link rel="icon" href="./img/index/favicon-arredondado.png" type="image/png">
@@ -10,8 +21,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/index.css">
+  <!-- DARK MODE: deve ser o ÚLTIMO CSS da página, para sobrescrever as cores antigas -->
+  <link rel="stylesheet" href="./css/tema-escuro.css" />
 </head>
 <body>
+
+  <!-- DARK MODE: botão flutuante (a tela de login não tem cabeçalho com menu do usuário) -->
+  <button type="button" class="tema-flutuante" id="btn-tema" data-alternar-tema aria-pressed="false">
+    <span data-tema-icone>☾</span>
+    <span data-tema-texto>Modo escuro</span>
+  </button>
   <main class="login">
     <section class="login__area-form">
       <div class="login__conteudo">
@@ -74,5 +93,8 @@
 
   <!-- ALTERAÇÃO: type="module", porque o index.ts agora importa o config.js -->
   <script type="module" src="./dist/pages/index.js"></script>
+
+  <!-- DARK MODE: botão de alternar tema -->
+  <script type="module" src="./dist/pages/tema.js"></script>
 </body>
 </html>

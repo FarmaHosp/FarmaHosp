@@ -1,0 +1,844 @@
+/* ============================================================
+   tema-escuro.css — MODO ESCURO do FarmaHosp
+   ------------------------------------------------------------
+   COMO FUNCIONA
+   1) O tema.ts coloca  data-tema="escuro"  na tag <html>.
+   2) Todas as regras abaixo começam com  html[data-tema="escuro"],
+      então SÓ valem quando o modo escuro está ligado.
+      No modo claro este arquivo não muda nada (exceto o botão
+      de alternar tema, que existe nos dois modos).
+   3) Este arquivo precisa ser o ÚLTIMO <link> de CSS de cada página,
+      para ganhar das regras antigas sem precisar editar os outros CSS.
+
+   ORGANIZAÇÃO
+   0. Botão de alternar tema (vale nos dois modos)
+   1. Variáveis de cor (a "paleta" escura)
+   2. Base (fundo, textos, campos, tabelas)
+   3. Cabeçalho, menu do usuário e rodapé
+   4. Login (index)
+   5. Início
+   6. Catálogo
+   7. Dispensação
+   8. Histórico
+   9. Meu Login
+   10. Texto branco sobre cor (botões e selos coloridos)
+   ============================================================ */
+
+
+/* ============================================================
+   0. BOTÃO DE ALTERNAR TEMA (vale nos dois modos)
+   ============================================================ */
+
+/* Dentro do menu do usuário: o global.css pinta TODOS os botões do menu
+   de vermelho (pensado para o "Sair"). Aqui o botão de tema usa a cor normal. */
+.menu-usuario__opcoes .menu-usuario__tema {
+  color: var(--tinta);
+}
+
+/* Botão flutuante usado só na tela de login (ela não tem cabeçalho) */
+.tema-flutuante {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid #D6E0EC;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #061D38;
+  font-family: 'Work Sans', 'Inter', system-ui, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(6, 29, 56, 0.14);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.tema-flutuante:hover:not(:disabled) {
+  background: #DFECFB;
+  transform: translateY(-1px);
+}
+
+.tema-flutuante:focus-visible {
+  outline: 3px solid rgba(28, 124, 249, 0.55);
+  outline-offset: 2px;
+}
+
+
+/* ============================================================
+   1. VARIÁVEIS DE COR DO MODO ESCURO
+   Os CSS antigos usam variáveis com nomes de marca
+   (--branco, --einstein-marinho, --jj-areia...). Aqui trocamos o
+   VALOR delas: --branco vira "superfície escura", --einstein-marinho
+   (que era o azul escuro do texto) vira "texto claro", etc.
+   Também repetimos em .cabecalho e .meulogin-conteudo, porque esses
+   dois blocos redeclaram as variáveis localmente nos CSS originais.
+   ============================================================ */
+html[data-tema="escuro"],
+html[data-tema="escuro"] .cabecalho,
+html[data-tema="escuro"] .meulogin-conteudo {
+  /* Superfícies (do mais fundo para o mais claro) */
+  --fundo: #0B1220;                 /* fundo da página */
+  --fundo-app: #0B1220;
+  --einstein-superficie: #0B1220;
+  --campo: #0E1729;                 /* campos de texto e cabeçalhos de tabela */
+  --branco: #111B2E;                /* cartões e painéis */
+  --painel: #111B2E;
+  --superficie: #162338;
+  --jj-areia: #162338;              /* superfície secundária (hover, rodapé) */
+  --einstein-gelo: #1B2B45;         /* superfície azulada (cabeçalho de tabela, selos) */
+  --suave: #1B2B45;
+  --suave-hover: #24385A;
+
+  /* Textos */
+  --einstein-marinho: #E6EDF7;      /* era o azul escuro do texto */
+  --tinta: #E6EDF7;
+  --jj-carvao: #D3DDEA;
+  --texto-suave: #A9B8CC;
+  --texto-secundario: #A9B8CC;
+  --texto-fraco: #8394AB;
+
+  /* Linhas e bordas */
+  --linha: #26364F;
+
+  /* Estados (fundos translúcidos para não "estourar" no escuro) */
+  --erro: #FF5A4A;
+  --vermelho: #FF5A4A;
+  --erro-fundo: rgba(235, 23, 0, 0.16);
+  --primaria-clara: rgba(235, 23, 0, 0.16);
+  --sucesso: #6FCF8A;
+  --verde: #6FCF8A;
+  --sucesso-fundo: rgba(70, 130, 84, 0.22);
+  --ok: #6FCF8A;
+  --ok-fundo: rgba(70, 130, 84, 0.22);
+  --alerta: #F5B94A;
+  --amarelo: #F5B94A;
+  --alerta-fundo: rgba(245, 165, 36, 0.16);
+
+  /* Azul de destaque mais claro (o azul original fica fraco sobre fundo escuro) */
+  --hosp: #4C9AFF;
+  --destaque: #1774DE;
+
+  /* Variáveis de cada tela */
+  --jj-vermelho-claro: rgba(235, 23, 0, 0.16);   /* meulogin */
+  --jj-verde-claro: rgba(70, 130, 84, 0.22);     /* meulogin */
+}
+
+/* Variáveis locais dos quadros da tela Início (começam com p-) */
+html[data-tema="escuro"] .paineis {
+  --p-tinta: #E6EDF7;
+  --p-suave: #A9B8CC;
+  --p-linha: #26364F;
+  --p-fundo-suave: #162338;
+  --p-azul: #4C9AFF;
+  --p-gelo: #1B2B45;
+}
+
+/* Faz os controles nativos (barra de rolagem, calendário, select) ficarem escuros */
+html[data-tema="escuro"] {
+  color-scheme: dark;
+}
+
+
+/* ============================================================
+   2. BASE
+   ============================================================ */
+html[data-tema="escuro"],
+html[data-tema="escuro"] body {
+  background: #0B1220;
+  color: #E6EDF7;
+}
+
+html[data-tema="escuro"] body {
+  background: var(--fundo);
+}
+
+/* :where() deixa a especificidade em zero: estas regras servem de base
+   e qualquer classe específica (ex.: .campo__entrada) continua mandando */
+:where(html[data-tema="escuro"]) :is(input, select, textarea) {
+  background: var(--campo);
+  color: var(--tinta);
+  border-color: #33466A;
+}
+
+html[data-tema="escuro"] input::placeholder,
+html[data-tema="escuro"] textarea::placeholder {
+  color: var(--texto-fraco);
+}
+
+/* Botão desabilitado: o cinza claro original ficava "aceso" demais */
+html[data-tema="escuro"] button:disabled {
+  background: #2A3A55;
+  color: #7C8DA6;
+}
+
+/* Tabelas */
+html[data-tema="escuro"] th {
+  background: var(--einstein-gelo);
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] tbody tr:hover {
+  background: var(--jj-areia);
+}
+
+/* Mensagens de sucesso/erro (global.css usa cores claras fixas) */
+html[data-tema="escuro"] .mensagem.sucesso {
+  background: var(--sucesso-fundo);
+  color: var(--sucesso);
+  border-color: rgba(111, 207, 138, 0.35);
+}
+
+html[data-tema="escuro"] .mensagem.erro {
+  background: var(--erro-fundo);
+  color: var(--erro);
+  border-color: rgba(255, 90, 74, 0.35);
+}
+
+
+/* ============================================================
+   3. CABEÇALHO, MENU DO USUÁRIO E RODAPÉ
+   ============================================================ */
+html[data-tema="escuro"] .cabecalho,
+html[data-tema="escuro"] .topo {
+  background: rgba(11, 18, 32, 0.92);
+}
+
+/* A faixa colorida do topo usava o azul-marinho no final; como a variável
+   ficou clara, fixamos as cores aqui */
+html[data-tema="escuro"] .cabecalho::after,
+html[data-tema="escuro"] .topo::after {
+  background: linear-gradient(90deg, #EB1700 0%, #EB1700 42%, #1C7CF9 58%, #4C9AFF 100%);
+}
+
+/* Links do menu */
+html[data-tema="escuro"] .menu__link:hover,
+html[data-tema="escuro"] .cabecalho .menu__link:hover {
+  background: var(--einstein-gelo);
+  color: #FF8A7D;
+}
+
+html[data-tema="escuro"] .menu__lista .menu__link--ativo:hover,
+html[data-tema="escuro"] .menu__link[aria-current='page']:hover {
+  color: #FFFFFF;
+}
+
+/* Marca "Farma" (vermelho) + "Hosp" (azul): azul mais claro para ler no escuro */
+html[data-tema="escuro"] .marca__nome strong,
+html[data-tema="escuro"] .cabecalho .marca__nome strong {
+  color: #4C9AFF;
+}
+
+/* Menu do usuário (ícone + painel flutuante) */
+html[data-tema="escuro"] .menu-usuario__botao {
+  color: var(--tinta);
+  border-color: var(--linha);
+}
+
+html[data-tema="escuro"] .menu-usuario__botao:hover,
+html[data-tema="escuro"] .menu-usuario__dropdown[open] .menu-usuario__botao {
+  background: var(--superficie);
+  border-color: #4C9AFF;
+  color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .menu-usuario__painel {
+  background: #111B2E;
+  border-color: var(--linha);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+html[data-tema="escuro"] .menu-usuario__opcoes a:hover,
+html[data-tema="escuro"] .menu-usuario__opcoes button:hover {
+  background: var(--superficie);
+}
+
+/* "Sair" continua avermelhado, só que mais claro para ter contraste */
+html[data-tema="escuro"] .menu-usuario__opcoes button#btn-sair {
+  color: #FF7A6B;
+}
+
+/* Menu no celular (funcionalidades.css) */
+html[data-tema="escuro"] .topo__botao-menu {
+  background: var(--branco);
+  border-color: var(--linha);
+}
+
+html[data-tema="escuro"] .menu__sair {
+  background: var(--jj-areia);
+  border-color: var(--linha);
+}
+
+@media (max-width: 860px) {
+  html[data-tema="escuro"] .menu {
+    background: #111B2E;
+    box-shadow: 0 18px 30px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* Rodapé */
+html[data-tema="escuro"] .rodape-site {
+  background: #0E1729;
+  border-top-color: var(--linha);
+}
+
+html[data-tema="escuro"] .rodape-site__links a:hover,
+html[data-tema="escuro"] .rodape__links a:hover {
+  color: #4C9AFF;
+}
+
+
+/* ============================================================
+   4. LOGIN (index.html)
+   ============================================================ */
+html[data-tema="escuro"] .login__area-form {
+  background: linear-gradient(180deg, #0B1220 0%, #101A2D 100%);
+}
+
+html[data-tema="escuro"] .cabecalho__titulo {
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .campo__entrada {
+  background: var(--campo);
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .campo__entrada:focus {
+  background: var(--campo);
+  box-shadow: 0 0 0 4px rgba(76, 154, 255, 0.22);
+}
+
+html[data-tema="escuro"] .campo__entrada[aria-invalid='true'] {
+  background: var(--erro-fundo);
+}
+
+html[data-tema="escuro"] .campo__olho:hover {
+  background: var(--einstein-gelo);
+  color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .link-suave {
+  color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .link-suave:hover {
+  color: #FFFFFF;
+}
+
+/* Botão flutuante de tema (login) */
+html[data-tema="escuro"] .tema-flutuante {
+  background: #111B2E;
+  border-color: var(--linha);
+  color: #E6EDF7;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+html[data-tema="escuro"] .tema-flutuante:hover:not(:disabled) {
+  background: #1B2B45;
+}
+
+
+/* ============================================================
+   5. INÍCIO
+   ============================================================ */
+/* inicio-paineis.css fixa as cores do html/body com valores literais */
+html[data-tema="escuro"] .kpi {
+  border-color: var(--linha);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+html[data-tema="escuro"] .kpi:hover {
+  border-color: rgba(76, 154, 255, 0.5);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+html[data-tema="escuro"] .kpi__rodape--positivo {
+  color: #6FCF8A;
+}
+
+html[data-tema="escuro"] .kpi__rodape--negativo {
+  color: #FF7A6B;
+}
+
+/* Quadros "Relação de Medicamentos" e "Prescrições" */
+html[data-tema="escuro"] .paineis .painel {
+  background: #111B2E;
+  border-color: var(--linha);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+html[data-tema="escuro"] .painel__selo {
+  background: rgba(235, 23, 0, 0.18);
+  color: #FF8A7D;
+}
+
+html[data-tema="escuro"] .painel__botao:hover {
+  background: #1774DE;
+  color: #FFFFFF;
+}
+
+html[data-tema="escuro"] .presc:hover {
+  background: #1B2B45;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+html[data-tema="escuro"] .presc__meds {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .presc__acao {
+  color: #4C9AFF;
+}
+
+/* Gráfico de rosca: o "trilho" (primeiro círculo) era cinza-claro */
+html[data-tema="escuro"] .rosca__grafico circle:first-child {
+  stroke: #26364F !important;
+}
+
+
+/* ============================================================
+   6. CATÁLOGO
+   ============================================================ */
+html[data-tema="escuro"] .container-cadastro {
+  border-color: rgba(76, 154, 255, 0.25);
+}
+
+html[data-tema="escuro"] .barra-pesquisa {
+  background: var(--campo);
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .campo-busca .icone-lupa {
+  color: #4C9AFF;
+}
+
+/* Botão de filtro nos títulos da tabela */
+html[data-tema="escuro"] .tabela-rolagem .btn-filtro {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .tabela-rolagem .btn-filtro:hover:not(:disabled) {
+  background: rgba(76, 154, 255, 0.2);
+  color: #4C9AFF;
+}
+
+/* Menus de filtro (quantidade e situação) */
+html[data-tema="escuro"] .menu-filtro {
+  background: #111B2E;
+  border-color: var(--linha);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+}
+
+html[data-tema="escuro"] .menu-filtro .menu-filtro__item {
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .menu-filtro .menu-filtro__item:hover:not(:disabled),
+html[data-tema="escuro"] .menu-filtro .menu-filtro__item[aria-checked="true"] {
+  background: #1B2B45;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .menu-filtro .menu-filtro__item[aria-checked="true"]::after {
+  color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .menu-filtro__titulo {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .menu-filtro__campo {
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .menu-filtro__campo input {
+  background: var(--campo);
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .menu-filtro__limpar {
+  background: #162338;
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .menu-filtro__limpar:hover:not(:disabled) {
+  background: #1B2B45;
+  border-color: #4C9AFF;
+}
+
+/* Selos de situação (válido / perto do vencimento / vencido) */
+html[data-tema="escuro"] .selo.ok {
+  background: var(--sucesso-fundo);
+  color: #6FCF8A;
+}
+
+html[data-tema="escuro"] .selo.alerta {
+  background: var(--alerta-fundo);
+  color: #F5B94A;
+}
+
+html[data-tema="escuro"] .selo.vencido {
+  background: var(--erro-fundo);
+  color: #FF7A6B;
+}
+
+/* Lixeira */
+html[data-tema="escuro"] .btn-lixeira {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .btn-lixeira:hover {
+  background: var(--erro-fundo);
+  color: #FF7A6B;
+}
+
+/* Pop-up de exclusão */
+html[data-tema="escuro"] .modal {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+html[data-tema="escuro"] .modal-caixa {
+  background: #111B2E;
+  border-color: var(--linha);
+  border-top-color: #EB1700;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+}
+
+html[data-tema="escuro"] .modal-caixa h3 {
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .modal-usuario {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .modal-caixa textarea {
+  background: var(--campo);
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .modal-erro {
+  color: #FF7A6B;
+}
+
+html[data-tema="escuro"] .botao-secundario {
+  background: #1B2B45;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .botao-secundario:hover:not(:disabled) {
+  background: #24385A;
+}
+
+/* Prateleira: fundo e tábua de madeira mais escuros
+   (o frasco âmbar e o rótulo branco continuam iguais: são "objetos") */
+html[data-tema="escuro"] .prateleira {
+  border-color: rgba(76, 154, 255, 0.2);
+  background: linear-gradient(180deg, rgba(27, 43, 69, 0.55), rgba(14, 23, 41, 0.9));
+}
+
+html[data-tema="escuro"] .tabua-topo {
+  background: linear-gradient(180deg, #3A4B66, #26364F);
+}
+
+
+/* ============================================================
+   7. DISPENSAÇÃO
+   (a maior parte já é resolvida pelas variáveis da seção 1)
+   ============================================================ */
+html[data-tema="escuro"] button.prescricao:hover:not(:disabled) {
+  background: #1B2B45;
+  color: var(--tinta);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+html[data-tema="escuro"] .prescricao__acao {
+  color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .prescricao__fila {
+  background: #1B2B45;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .prescricao__meds {
+  color: var(--texto-suave);
+}
+
+/* Ícone de alerta do card amarelo: a variável do marinho ficou clara,
+   então fixamos o escuro para o ⚠ aparecer sobre o círculo amarelo */
+html[data-tema="escuro"] .prescricao__alerta {
+  border-color: #111B2E;
+  color: #061D38;
+}
+
+html[data-tema="escuro"] .btn-remover:hover {
+  color: #FF8A7D;
+}
+
+html[data-tema="escuro"] .disp-modal {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+html[data-tema="escuro"] .disp-modal__caixa {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+
+html[data-tema="escuro"] .carrinho,
+html[data-tema="escuro"] .vitrine,
+html[data-tema="escuro"] .prescricoes-painel,
+html[data-tema="escuro"] .cartao {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+html[data-tema="escuro"] .prescricoes-selo {
+  color: #FF8A7D;
+}
+
+
+/* ============================================================
+   8. HISTÓRICO
+   ============================================================ */
+/* Textos que usavam o vermelho escuro (--primaria) como cor de texto */
+html[data-tema="escuro"] .historico .identificacao,
+html[data-tema="escuro"] .historico .grupo-filtros h3,
+html[data-tema="escuro"] .historico .codigo-dispensacao,
+html[data-tema="escuro"] .historico .chip b,
+html[data-tema="escuro"] .historico .exportacao-identificacao,
+html[data-tema="escuro"] .historico .btn-abrir-filtros,
+html[data-tema="escuro"] .historico .btn-detalhes {
+  color: #FF8A7D;
+}
+
+html[data-tema="escuro"] .historico .btn-abrir-filtros:hover,
+html[data-tema="escuro"] .historico .btn-limpar-filtros:hover {
+  color: #FF8A7D;
+  border-color: #FF8A7D;
+}
+
+html[data-tema="escuro"] .historico .indicadores article {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+html[data-tema="escuro"] .historico .campo-pesquisa:focus-within {
+  border-color: #4C9AFF;
+  box-shadow: 0 0 0 3px rgba(76, 154, 255, 0.2);
+}
+
+html[data-tema="escuro"] .historico .secao-registros {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+html[data-tema="escuro"] .historico tbody tr:hover {
+  background: #162338;
+}
+
+html[data-tema="escuro"] .historico #modal-filtros,
+html[data-tema="escuro"] .historico .modal-detalhes,
+html[data-tema="escuro"] .historico #modal-exportacao {
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+}
+
+html[data-tema="escuro"] .historico #modal-filtros::backdrop,
+html[data-tema="escuro"] .historico .modal-detalhes::backdrop,
+html[data-tema="escuro"] .historico #modal-exportacao::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+/* Caixas "Identificação" e "Valor" do detalhe da dispensação (eram azul-água) */
+html[data-tema="escuro"] .historico .detalhe-identificacao,
+html[data-tema="escuro"] .historico .detalhe-valor {
+  background: #14304A;
+}
+
+html[data-tema="escuro"] .historico .detalhe-identificacao strong {
+  color: #7DD3E8;
+}
+
+html[data-tema="escuro"] .historico .detalhe-valor strong {
+  color: #5EEAD4;
+}
+
+html[data-tema="escuro"] .historico .detalhe-valor span {
+  color: var(--texto-suave);
+}
+
+/* Ícones de exportação (Excel e PDF) */
+html[data-tema="escuro"] .historico .exportacao-icone.excel {
+  background: rgba(22, 131, 75, 0.2);
+  color: #5FD08F;
+}
+
+html[data-tema="escuro"] .historico .exportacao-icone.pdf {
+  background: rgba(207, 76, 76, 0.2);
+  color: #FF8A8A;
+}
+
+
+/* ============================================================
+   9. MEU LOGIN
+   ============================================================ */
+html[data-tema="escuro"] .meulogin-cabecalho {
+  background: linear-gradient(125deg, #111B2E 0%, #162338 65%, rgba(27, 43, 69, 0.7) 100%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+html[data-tema="escuro"] .meulogin-selo {
+  background: #1B2B45;
+  color: #7DB4FF;
+}
+
+html[data-tema="escuro"] .meulogin-subtitulo,
+html[data-tema="escuro"] .meulogin-cartao__desc,
+html[data-tema="escuro"] .meulogin-dado dt {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .meulogin-cartao {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+html[data-tema="escuro"] .meulogin-cartao:hover {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+html[data-tema="escuro"] .meulogin-dado {
+  border-color: var(--linha);
+}
+
+html[data-tema="escuro"] .meulogin-dado:hover {
+  background: #162338;
+  border-color: rgba(76, 154, 255, 0.4);
+}
+
+/* O avatar era um degradê "marinho → azul"; como o marinho ficou claro, fixamos as cores */
+html[data-tema="escuro"] .meulogin-avatar {
+  background: linear-gradient(135deg, #0B3A75 0%, #1774DE 100%);
+}
+
+html[data-tema="escuro"] .btn-ghost-acao {
+  background: var(--branco);
+  border-color: var(--linha);
+  color: #7DB4FF;
+}
+
+html[data-tema="escuro"] .btn-ghost-acao:hover {
+  background: #1B2B45;
+  border-color: #4C9AFF;
+  color: #FFFFFF;
+}
+
+html[data-tema="escuro"] .btn-mudar-senha {
+  color: #FF8A7D;
+  border-color: rgba(255, 138, 125, 0.4);
+}
+
+html[data-tema="escuro"] .meulogin-campo input {
+  background: var(--campo);
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .meulogin-campo input:focus {
+  box-shadow: 0 0 0 3px rgba(76, 154, 255, 0.22);
+}
+
+html[data-tema="escuro"] .meulogin-campo input[aria-invalid='true'] {
+  background: var(--erro-fundo);
+  border-color: #FF5A4A;
+}
+
+html[data-tema="escuro"] .meulogin-erro {
+  color: #FF7A6B;
+}
+
+html[data-tema="escuro"] .meulogin-feedback--sucesso {
+  color: #6FCF8A;
+  border-color: rgba(111, 207, 138, 0.35);
+}
+
+html[data-tema="escuro"] .meulogin-feedback--erro {
+  color: #FF7A6B;
+  border-color: rgba(255, 122, 107, 0.35);
+}
+
+html[data-tema="escuro"] .meulogin-status {
+  color: #6FCF8A;
+}
+
+html[data-tema="escuro"] .btn-secundario {
+  background: #1B2B45;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .btn-secundario:hover {
+  background: #24385A;
+}
+
+html[data-tema="escuro"] .btn-sair-destaque {
+  color: #FF8A7D;
+  border-color: rgba(255, 138, 125, 0.4);
+}
+
+
+/* ============================================================
+   10. TEXTO BRANCO SOBRE COR
+   Como --branco virou uma superfície escura, os lugares que usavam
+   var(--branco) como COR DE TEXTO em botões/selos coloridos
+   precisam voltar a ser branco de verdade (#FFFFFF).
+   ============================================================ */
+html[data-tema="escuro"] .pular-conteudo,
+html[data-tema="escuro"] .menu__link[aria-current='page'],
+html[data-tema="escuro"] .cabecalho .menu__link--ativo,
+html[data-tema="escuro"] .cabecalho .menu__link--ativo:hover,
+html[data-tema="escuro"] .menu__link--ativo,
+html[data-tema="escuro"] .links a.ativo,
+html[data-tema="escuro"] .botao,
+html[data-tema="escuro"] aside.painel,
+html[data-tema="escuro"] .meulogin-avatar,
+html[data-tema="escuro"] .btn-mudar-senha:hover,
+html[data-tema="escuro"] .btn-primario,
+html[data-tema="escuro"] .btn-sair-destaque:hover,
+html[data-tema="escuro"] .historico #contador-filtros,
+html[data-tema="escuro"] .historico .btn-abrir-filtros:hover #contador-filtros,
+html[data-tema="escuro"] .historico #btn-exportar,
+html[data-tema="escuro"] .historico .btn-fechar-filtros:hover,
+html[data-tema="escuro"] .historico #btn-aplicar-filtros,
+html[data-tema="escuro"] .historico .btn-detalhes:hover {
+  color: #FFFFFF;
+}
+
+/* Selos de setor da tela Início (usavam !important, então aqui também) */
+html[data-tema="escuro"] .setor--clinica-medica,
+html[data-tema="escuro"] .setor--enfermaria,
+html[data-tema="escuro"] .setor--uti-adulto {
+  color: #FFFFFF !important;
+}
+
+/* Botões "comuns" (global.css: azul com texto branco).
+   :where() mantém a especificidade baixa para não atrapalhar as classes específicas */
+:where(html[data-tema="escuro"]) button {
+  color: #FFFFFF;
+}
+
+
+/* ============================================================
+   11. RELÓGIO DO CABEÇALHO
+   Os estilos do relógio são injetados pelo relogio.ts (cor escura #14323a
+   na hora e cinza na data). Esta regra é mais específica que a do
+   relogio.ts, então ganha sem precisar de !important.
+   ============================================================ */
+html[data-tema="escuro"] .relogio,
+html[data-tema="escuro"] .relogio__hora,
+html[data-tema="escuro"] .relogio__data {
+  color: #FFFFFF;
+}
