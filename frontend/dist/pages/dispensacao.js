@@ -7,19 +7,39 @@
 //      EXATAMENTE como vieram do back-end (nada pode ser alterado). A tela mostra uma PRÉVIA de quais lotes
 //      o back-end vai usar (o lote que vence primeiro sai primeiro). Quem decide de verdade é o back-end.
 //   3) Check-in -> associa ao usuário logado -> POST /dispensacoes { funcionario_id, prescricao_id }.
-//      O back-end escolhe os lotes, baixa o estoque, grava o histórico e atualiza o status da prescrição.
+//      O back-end escolhe os lotes, baixa o estoque, grava o histórico (com o funcionário que deu o aceite)
+//      e atualiza o status da prescrição.
+//   4) Depois do registro, a página avisa o Histórico (outras abas abertas) para recarregar.
+//   5) Com a dispensação aberta, a página confere o estoque sozinha de tempos em tempos. Quando o
+//      medicamento que faltava é reposto, a prévia é refeita, o aviso de falta some e a prescrição é liberada.
 // ============================================================
 // As prescrições vêm do módulo compartilhado (o mesmo usado pela página Início)
 import { buscarPrescricoes, chaveDoBackend, classeDoSetor, ordenarPorPrioridade, tempoRelativo, } from "./prescricoes.js";
+// ALTERAÇÃO: a chave da sessão vem do config central (a mesma usada pelo login, pelo Meu Login e pelo Histórico).
+// Antes esta página procurava uma chave fixa ("farmahosp_usuario_logado") que o login não grava.
+import { CHAVE_SESSAO } from "./config.js";
 // Endereços da API (back-end)
 const API_BASE = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS = `${API_BASE}/medicamentos`;
 const API_DISPENSACOES = `${API_BASE}/dispensacoes`;
-// Lê o usuário da sessão. Aceita o formato do login do back-end ({ funcionario: { id, nome, matricula } })
+// ALTERAÇÃO: chave usada só como "sinal" para o Histórico (outra aba) recarregar depois de uma dispensação
+const CHAVE_SINAL_HISTORICO = "farmahosp_historico_sinal";
+// ALTERAÇÃO: de quanto em quanto tempo a página confere o estoque (reposição de medicamentos)
+const INTERVALO_ESTOQUE_MS = 15000;
+// ALTERAÇÃO: sinal opcional que outras páginas (ex.: Catálogo) podem gravar no localStorage ao repor estoque,
+// para esta página atualizar na hora, sem esperar o próximo ciclo
+const CHAVE_SINAL_ESTOQUE = "farmahosp_estoque_sinal";
+// ALTERAÇÃO: lê o usuário da sessão gravada pelo login (CHAVE_SESSAO, normalmente no sessionStorage).
+// Aceita o formato do login do back-end ({ funcionario: { id, nome, matricula } })
 // e também o formato direto ({ funcionario_id | id, nome, matricula }).
 function obterUsuarioLogado() {
-    const bruto = window.localStorage.getItem("farmahosp_usuario_logado") ??
-        window.sessionStorage.getItem("farmahosp_usuario_logado");
+    let bruto = null;
+    try {
+        bruto = window.sessionStorage.getItem(CHAVE_SESSAO) ?? window.localStorage.getItem(CHAVE_SESSAO);
+    }
+    catch {
+        return null;
+    }
     if (!bruto)
         return null;
     try {
@@ -34,6 +54,16 @@ function obterUsuarioLogado() {
     }
     catch {
         return null;
+    }
+}
+// ALTERAÇÃO: avisa outras abas (ex.: Histórico aberto) que existe uma nova dispensação.
+// O historico.ts escuta o evento "storage" e recarrega a lista sozinho.
+function avisarHistorico() {
+    try {
+        window.localStorage.setItem(CHAVE_SINAL_HISTORICO, String(Date.now()));
+    }
+    catch {
+        // Se o armazenamento estiver bloqueado, o Histórico ainda recarrega ao abrir ou ao voltar para a aba
     }
 }
 // Quantos dias antes do vencimento o lote recebe o selo "Vence em breve"
@@ -135,6 +165,36 @@ if (resumoCheckinDl) {
     linhaResponsavel.append(dt, dd);
     resumoCheckinDl.appendChild(linhaResponsavel);
     checkinResponsavel = dd;
+}
+// ALTERAÇÃO: aviso de DISPENSAÇÃO PARCIAL dentro do check-in (criado por código, igual ao campo "Responsável").
+// Fica escondido e só aparece quando a dispensação é parcial.
+const checkinAvisoParcial = document.createElement("div");
+checkinAvisoParcial.hidden = true;
+checkinAvisoParcial.setAttribute("role", "alert");
+checkinAvisoParcial.style.cssText =
+    "margin:12px 0;padding:10px 12px;border:1px solid #f0c36d;border-radius:8px;background:#fff6dc;color:#7a4b00;font-size:0.9rem;line-height:1.4;";
+checkinErro.before(checkinAvisoParcial);
+// Preenche (ou esconde) o aviso do check-in com o que ficará pendente
+function preencherAvisoParcial(faltas) {
+    checkinAvisoParcial.replaceChildren();
+    if (faltas.length === 0) {
+        checkinAvisoParcial.hidden = true;
+        return;
+    }
+    const titulo = document.createElement("strong");
+    titulo.textContent = "⚠ Dispensação PARCIAL";
+    const texto = document.createElement("p");
+    texto.style.margin = "4px 0";
+    texto.textContent = "Só parte da prescrição será dispensada agora. O restante continua pendente:";
+    const lista = document.createElement("ul");
+    lista.style.cssText = "margin:4px 0 0;padding-left:18px;";
+    faltas.forEach((falta) => {
+        const li = document.createElement("li");
+        li.textContent = falta;
+        lista.appendChild(li);
+    });
+    checkinAvisoParcial.append(titulo, texto, lista);
+    checkinAvisoParcial.hidden = false;
 }
 // ---------- Estado da página ----------
 // Medicamentos que podem ser dispensados (dentro da validade e com saldo)
@@ -308,20 +368,43 @@ function filtrarDisponiveis(lista) {
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 // Busca os medicamentos na API e atualiza a vitrine, a prévia e os alertas da fila
-async function carregarMedicamentos() {
-    avisoVitrine.textContent = "Carregando medicamentos... (o servidor pode levar alguns segundos para acordar)";
+// ALTERAÇÃO: soma do que NÃO poderá ser dispensado agora na prévia atual
+function somaFaltas() {
+    return plano.reduce((soma, p) => soma + p.faltando, 0);
+}
+// ALTERAÇÃO: compara a falta de antes com a de agora e avisa o usuário quando o estoque mudou
+function avisarMudancaEstoque(p, faltaAntes, faltaDepois) {
+    const numero = String(p.id).padStart(3, "0");
+    if (faltaAntes > 0 && faltaDepois === 0) {
+        mostrarMensagem(`Estoque reposto: a prescrição nº ${numero} foi liberada e já pode ser dispensada por completo.`);
+    }
+    else if (faltaAntes > 0 && faltaDepois < faltaAntes) {
+        mostrarMensagem(`Estoque atualizado: parte da prescrição nº ${numero} foi liberada. Confira a prévia.`);
+    }
+    else if (faltaDepois > faltaAntes) {
+        mostrarMensagem(`O estoque mudou: há itens da prescrição nº ${numero} sem estoque válido. Confira a prévia.`, true);
+    }
+}
+// ALTERAÇÃO: "silencioso" = atualização automática (sem a mensagem "Carregando..." e sem apagar a tela se falhar)
+async function carregarMedicamentos(silencioso = false) {
+    if (!silencioso) {
+        avisoVitrine.textContent = "Carregando medicamentos... (o servidor pode levar alguns segundos para acordar)";
+    }
     try {
         const resposta = await fetch(API_MEDICAMENTOS);
         if (!resposta.ok)
             throw new Error(`Falha ao listar (status ${resposta.status}).`);
         const dados = (await resposta.json());
+        const faltaAntes = prescricaoAtual ? somaFaltas() : 0;
         todosLotes = dados.map(deAPI);
         disponiveis = filtrarDisponiveis(dados);
         medicamentosCarregados = true; // agora os alertas da fila já podem ser calculados
         avisoVitrine.textContent = "";
-        // Se há uma prescrição aberta, refaz a prévia com o estoque atual
-        if (prescricaoAtual)
+        // Se há uma prescrição aberta, refaz a prévia com o estoque atual e avisa se a falta mudou
+        if (prescricaoAtual) {
             plano = planejarItens(prescricaoAtual);
+            avisarMudancaEstoque(prescricaoAtual, faltaAntes, somaFaltas());
+        }
         desenharVitrine();
         desenharCarrinho();
         // Redesenha a fila (se ela estiver na tela) para mostrar/atualizar os cards amarelos
@@ -329,13 +412,19 @@ async function carregarMedicamentos() {
             desenharPrescricoes();
     }
     catch (erro) {
-        avisoVitrine.textContent = "Não foi possível carregar os medicamentos. Verifique a conexão e recarregue a página.";
+        // Na atualização automática, mantém o que já está na tela e tenta de novo no próximo ciclo
+        if (!silencioso) {
+            avisoVitrine.textContent = "Não foi possível carregar os medicamentos. Verifique a conexão e recarregue a página.";
+        }
         console.error(erro);
     }
 }
 // Desenha os cartões da vitrine (respeitando o texto da busca).
 // Os cartões são só informativos: não têm botão "Adicionar".
 function desenharVitrine() {
+    // ALTERAÇÃO: com a atualização automática, guarda a rolagem para a lista não "pular" para o topo
+    const rolagem = grade.scrollTop;
+    const rolagemPai = grade.parentElement?.scrollTop ?? 0;
     grade.innerHTML = "";
     const termo = normalizar(campoBuscaVitrine.value.trim());
     const medicamentosFiltrados = termo
@@ -368,6 +457,10 @@ function desenharVitrine() {
         cartao.append(titulo, detalhes, selo, estoque, preco);
         grade.appendChild(cartao);
     });
+    // ALTERAÇÃO: devolve a rolagem de antes
+    grade.scrollTop = rolagem;
+    if (grade.parentElement)
+        grade.parentElement.scrollTop = rolagemPai;
 }
 campoBuscaVitrine.addEventListener("input", desenharVitrine);
 // ---------- 2) Prévia da dispensação ----------
@@ -449,6 +542,15 @@ function calcularTotal() {
 function atualizarTotal() {
     totalEl.textContent = formatarPreco(calcularTotal());
 }
+// ALTERAÇÃO: é dispensação PARCIAL quando algum item pode sair agora E algum item não tem estoque válido suficiente
+// (mesma regra do back-end: dispensa o que existe e o restante continua pendente)
+function ehDispensacaoParcial() {
+    return plano.some((p) => p.retiradas.length > 0) && plano.some((p) => p.faltando > 0);
+}
+// ALTERAÇÃO: "Finalizar dispensação" vira "Finalizar Dispensação Parcial" quando for o caso
+function atualizarBotaoFinalizar() {
+    btnFinalizar.textContent = ehDispensacaoParcial() ? "Finalizar Dispensação Parcial" : "Finalizar dispensação";
+}
 // Mostra, dentro da prescrição, o aviso do que não será dispensado por falta de estoque
 function atualizarAvisoPrescricao() {
     const faltantes = plano.filter((p) => p.faltando > 0).map(textoFalta);
@@ -473,6 +575,7 @@ function atualizarAvisoPrescricao() {
 function desenharCarrinho() {
     listaCarrinho.innerHTML = "";
     atualizarAvisoPrescricao();
+    atualizarBotaoFinalizar(); // ALTERAÇÃO: segue a prévia (inclusive quando o estoque é reposto e deixa de ser parcial)
     if (plano.length === 0) {
         const vazio = document.createElement("li");
         vazio.className = "vazio";
@@ -628,6 +731,9 @@ btnFinalizar.addEventListener("click", () => {
     });
     checkinTotal.textContent = formatarPreco(resultado.total);
     checkinErro.textContent = "";
+    // ALTERAÇÃO: dispensação parcial -> aviso no check-in e botão de confirmação com o texto "parcial"
+    preencherAvisoParcial(resultado.temFalta ? plano.filter((p) => p.faltando > 0).map(textoFalta) : []);
+    checkinConfirmar.textContent = resultado.temFalta ? "Confirmar dispensação parcial" : "Confirmar dispensação";
     modal.classList.add("aberto");
     checkinConfirmar.focus();
 });
@@ -665,7 +771,8 @@ checkinConfirmar.addEventListener("click", async () => {
     const { leito, prescricaoId, temFalta } = resumoAtual;
     try {
         // O back-end só precisa de QUEM dispensa e DE QUAL prescrição: ele escolhe os lotes, as quantidades,
-        // calcula o valor, baixa o estoque, grava o histórico e atualiza o status da prescrição
+        // calcula o valor, baixa o estoque, grava o histórico (com o funcionário que deu o aceite)
+        // e atualiza o status da prescrição
         const resposta = await fetch(API_DISPENSACOES, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -688,6 +795,8 @@ checkinConfirmar.addEventListener("click", async () => {
         if (typeof corpo.id !== "number") {
             throw new Error(String(corpo.mensagem ?? "") || "Nenhum medicamento disponível para dispensação.");
         }
+        // ALTERAÇÃO: a dispensação foi registrada no back-end -> avisa o Histórico (outras abas) para recarregar
+        avisarHistorico();
         // Avisos de estoque baixo enviados pelo back-end
         const alertas = Array.isArray(corpo.alertas) ? corpo.alertas.map(String) : [];
         // Fecha o check-in e volta para a lista de prescrições
@@ -708,7 +817,8 @@ checkinConfirmar.addEventListener("click", async () => {
         enviando = false;
         checkinConfirmar.disabled = false;
         checkinVoltar.disabled = false;
-        checkinConfirmar.textContent = "Confirmar dispensação";
+        // ALTERAÇÃO: mantém o texto "parcial" se o check-in continuar aberto (ex.: erro no envio)
+        checkinConfirmar.textContent = temFalta ? "Confirmar dispensação parcial" : "Confirmar dispensação";
     }
 });
 // ---------- Início ----------
@@ -719,9 +829,23 @@ const carregamentoInicial = carregarMedicamentos();
 void recarregarPrescricoes();
 // Atualiza o "há X min" e as novas prescrições a cada 30 segundos
 window.setInterval(() => void recarregarPrescricoes(), 30000);
-// Ao voltar para esta aba, confere o estoque de novo (só se a fila estiver na tela,
-// para não mexer numa dispensação que está sendo preenchida)
+// ALTERAÇÃO: confere o estoque sozinho (também com a dispensação aberta). Se o medicamento que faltava
+// foi reposto, a prévia é refeita e a prescrição é liberada. Não roda enquanto o check-in está aberto
+// ou enquanto uma dispensação está sendo enviada, para não mudar o resumo que o usuário está conferindo.
+function atualizarEstoqueAutomaticamente() {
+    if (enviando || modal.classList.contains("aberto"))
+        return;
+    void carregarMedicamentos(true);
+}
+window.setInterval(atualizarEstoqueAutomaticamente, INTERVALO_ESTOQUE_MS);
+// Ao voltar para esta aba, confere o estoque de novo (agora também com a dispensação aberta:
+// a atualização só refaz a prévia, não mexe nos campos da prescrição)
 document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !prescricaoAtual)
-        void carregarMedicamentos();
+    if (document.visibilityState === "visible")
+        atualizarEstoqueAutomaticamente();
+});
+// ALTERAÇÃO: se outra página (ex.: Catálogo) gravar este sinal ao repor estoque, atualiza na hora
+window.addEventListener("storage", (evento) => {
+    if (evento.key === CHAVE_SINAL_ESTOQUE)
+        atualizarEstoqueAutomaticamente();
 });

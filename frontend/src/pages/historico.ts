@@ -1,4 +1,3 @@
-
 // ============================================================
 // HISTORICO.TS - FARMAHOSP
 // Histórico de dispensações com dados reais da API
@@ -62,12 +61,22 @@ interface PrescricaoAPI {
     data_emissao: string;
     data_recebimento: string;
     status: string;
+
+    // ALTERAÇÃO: medicamentos prescritos (usados para saber se uma dispensação foi parcial)
+    medicamentos?: {
+        nome_medicamento: string;
+        quantidade: number | string;
+    }[];
 }
 
 // Informações da prescrição utilizadas no histórico.
 interface InfoPrescricao {
     setor: string;
     paciente: string;
+
+    // ALTERAÇÃO: status da prescrição e o que foi prescrito
+    status: string;
+    itens: { nome: string; quantidade: number }[];
 }
 
 // Medicamento exibido nos detalhes.
@@ -94,6 +103,9 @@ interface Dispensacao {
     matricula: string;
 
     tipoMovimentacao: string;
+
+    // ALTERAÇÃO: true quando, depois desta dispensação, ainda faltava algo da prescrição
+    parcial: boolean;
 
     itens: ItemDispensado[];
 
@@ -397,6 +409,43 @@ function obterDataISO(data: Date): string {
 
 
 
+// ALTERAÇÃO: ÍCONE DE DISPENSAÇÃO PARCIAL
+// Triângulo de alerta com um "P" no meio. Os estilos estão no próprio SVG, então não depende do CSS da página.
+
+function iconeParcial(): string {
+
+    return `
+        <span
+            class="icone-parcial"
+            title="Dispensação parcial: parte da prescrição continua pendente"
+            role="img"
+            aria-label="Dispensação parcial"
+            style="display:inline-flex;vertical-align:middle;margin-left:6px;color:#b45309;"
+        >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                    d="M12 3 2 21h20L12 3z"
+                    fill="#fff3cd"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                />
+                <text
+                    x="12"
+                    y="18"
+                    text-anchor="middle"
+                    font-size="10"
+                    font-weight="700"
+                    font-family="Arial, sans-serif"
+                    fill="currentColor"
+                >P</text>
+            </svg>
+        </span>
+    `;
+
+}
+
+
 // CONSULTA À API
 
 async function buscarDadosAPI<T>(url: string): Promise<T[]> {
@@ -453,12 +502,16 @@ async function carregarHistorico(): Promise<void> {
 
     try {
 
-        // Consulta obrigatória: dispensações realizadas.
+        // Consulta as dispensações realizadas.
         const dadosDispensacoes =
             await buscarDadosAPI<DispensacaoAPI>(
                 URL_DISPENSACOES
             );
 
+        console.log(
+            "DISPENSAÇÕES RETORNADAS PELA API:",
+            dadosDispensacoes
+        );
 
         // Consulta complementar: informações das prescrições.
         let dadosPrescricoes: PrescricaoAPI[] = [];
@@ -470,6 +523,11 @@ async function carregarHistorico(): Promise<void> {
                     URL_PRESCRICOES
                 );
 
+            console.log(
+                "PRESCRIÇÕES RETORNADAS PELA API:",
+                dadosPrescricoes
+            );
+
         } catch (erro) {
 
             console.warn(
@@ -478,7 +536,6 @@ async function carregarHistorico(): Promise<void> {
             );
 
         }
-
 
         // Cria um mapa para encontrar rapidamente uma prescrição pelo ID.
         const mapaPrescricoes =
@@ -496,7 +553,17 @@ async function carregarHistorico(): Promise<void> {
 
                 setor: formatarSetor(prescricao.setor),
 
-                paciente: prescricao.paciente ?? "Não informado"
+                paciente: prescricao.paciente ?? "Não informado",
+
+                status: String(prescricao.status ?? ""),
+
+                itens: (prescricao.medicamentos ?? []).map((item) => ({
+
+                    nome: String(item.nome_medicamento ?? ""),
+
+                    quantidade: converterNumero(item.quantidade)
+
+                }))
 
             });
 
@@ -509,6 +576,16 @@ async function carregarHistorico(): Promise<void> {
             mapaPrescricoes
         );
 
+        // Verifica o resultado do agrupamento.
+        console.log(
+            "DISPENSAÇÕES AGRUPADAS:",
+            dispensacoes
+        );
+
+        console.log(
+            "TOTAL DE DISPENSAÇÕES:",
+            dispensacoes.length
+        );
 
         // Atualiza os elementos da página.
         preencherFiltros();
@@ -551,7 +628,7 @@ function agruparDispensacoes(
     prescricoes: Map<number, InfoPrescricao>
 ): Dispensacao[] {
 
-    return dados.map((registro) => {
+    const registros: Dispensacao[] = dados.map((registro) => {
 
         // O prescricao_id da dispensação corresponde ao id da prescrição.
         const prescricaoId = Number(registro.prescricao_id);
@@ -626,6 +703,9 @@ function agruparDispensacoes(
 
             tipoMovimentacao: "Dispensação",
 
+            // Calculado logo abaixo, em marcarParciais.
+            parcial: false,
+
             itens,
 
             quantidadeItens: itens.length,
@@ -634,10 +714,114 @@ function agruparDispensacoes(
 
         };
 
-    }).sort((a, b) => {
+    });
 
-        // Mais recentes primeiro.
+
+    // ALTERAÇÃO: descobre quais dispensações foram parciais.
+    marcarParciais(registros, prescricoes);
+
+
+    // Mais recentes primeiro.
+    return registros.sort((a, b) => {
+
         return b.dataHora.getTime() - a.dataHora.getTime();
+
+    });
+
+}
+
+
+// ALTERAÇÃO: MARCAÇÃO DAS DISPENSAÇÕES PARCIAIS
+//
+// A API não diz se uma dispensação foi parcial, então a página calcula:
+// para cada prescrição, percorre as dispensações da mais antiga para a mais nova, somando o que já foi
+// dispensado de cada medicamento. Se, depois de uma dispensação, algum medicamento ainda estava abaixo
+// da quantidade prescrita, ela foi PARCIAL.
+// Se os nomes dos medicamentos não puderem ser comparados, usa o status da prescrição
+// (PARCIALMENTE_DISPENSADA vale para a dispensação mais recente dela).
+
+function normalizarNomeMedicamento(nome: string): string {
+    return nome.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+
+function marcarParciais(
+    registros: Dispensacao[],
+    prescricoes: Map<number, InfoPrescricao>
+): void {
+
+    // Agrupa as dispensações por prescrição.
+    const porPrescricao = new Map<number, Dispensacao[]>();
+
+    registros.forEach((registro) => {
+
+        const lista = porPrescricao.get(registro.prescricaoId) ?? [];
+
+        lista.push(registro);
+
+        porPrescricao.set(registro.prescricaoId, lista);
+
+    });
+
+
+    porPrescricao.forEach((lista, prescricaoId) => {
+
+        const info = prescricoes.get(prescricaoId);
+
+        // Da mais antiga para a mais nova (empate: menor id).
+        lista.sort((a, b) =>
+            a.dataHora.getTime() - b.dataHora.getTime() || a.id - b.id
+        );
+
+
+        // Quanto foi prescrito de cada medicamento.
+        const prescrito = new Map<string, number>();
+
+        (info?.itens ?? []).forEach((item) => {
+
+            const chave = normalizarNomeMedicamento(item.nome);
+
+            prescrito.set(chave, (prescrito.get(chave) ?? 0) + item.quantidade);
+
+        });
+
+
+        // Só usa a soma por medicamento se os nomes dispensados casarem com os prescritos.
+        const nomesCasam = lista.some((registro) =>
+            registro.itens.some((item) =>
+                prescrito.has(normalizarNomeMedicamento(item.medicamento))
+            )
+        );
+
+
+        const dispensado = new Map<string, number>();
+
+        lista.forEach((registro, indice) => {
+
+            registro.itens.forEach((item) => {
+
+                const chave = normalizarNomeMedicamento(item.medicamento);
+
+                dispensado.set(chave, (dispensado.get(chave) ?? 0) + item.quantidade);
+
+            });
+
+
+            if (prescrito.size > 0 && nomesCasam) {
+
+                registro.parcial = Array.from(prescrito.entries()).some(
+                    ([chave, quantidade]) => (dispensado.get(chave) ?? 0) < quantidade
+                );
+
+            } else {
+
+                registro.parcial =
+                    info?.status === "PARCIALMENTE_DISPENSADA" &&
+                    indice === lista.length - 1;
+
+            }
+
+        });
 
     });
 
@@ -712,6 +896,7 @@ function renderizarTabela(registros: Dispensacao[]): void {
 
                 <td>
                     #${registro.id}
+                    ${registro.parcial ? iconeParcial() : ""}
                 </td>
 
                 <td>
@@ -787,103 +972,80 @@ function atualizarQuantidadeRegistros(
 
 // INDICADORES MENSAIS
 
+
 function atualizarIndicadoresMensais(): void {
 
-    const agora = new Date();
+    // Utiliza todas as dispensações recebidas da API.
+    const registros = dispensacoes;
 
-    const mesAtual = agora.getMonth();
+    const total = registros.length;
 
-    const anoAtual = agora.getFullYear();
-
-
-    // Considera somente dispensações do mês atual.
-    const registrosMensais = dispensacoes.filter((registro) => {
-
-        return (
-            registro.dataHora.getMonth() === mesAtual &&
-            registro.dataHora.getFullYear() === anoAtual
-        );
-
-    });
-
-
-    const totalDispensacoes = registrosMensais.length;
-
-
-    const valorMovimentado = registrosMensais.reduce(
-        (total, registro) => total + registro.valorTotal,
+    // Calcula o valor total movimentado.
+    const valorTotal = registros.reduce(
+        (soma, registro) => soma + registro.valorTotal,
         0
     );
 
+    // Calcula a média por dispensação.
+    const media = total > 0 ? valorTotal / total : 0;
 
-    const mediaDispensacao = totalDispensacoes > 0
-        ? valorMovimentado / totalDispensacoes
-        : 0;
+    // Conta quantas dispensações cada setor possui.
+    const quantidadePorSetor = new Map<string, number>();
 
+    registros.forEach((registro) => {
 
-    // Soma o valor movimentado por setor.
-    const valoresPorSetor = new Map<string, number>();
+        const setor = registro.setor;
 
-    registrosMensais.forEach((registro) => {
-
-        const valorAtual =
-            valoresPorSetor.get(registro.setor) ?? 0;
-
-        valoresPorSetor.set(
-            registro.setor,
-            valorAtual + registro.valorTotal
+        quantidadePorSetor.set(
+            setor,
+            (quantidadePorSetor.get(setor) ?? 0) + 1
         );
 
     });
 
-
+    // Identifica o setor com mais dispensações.
     let setorMaiorSaida = "—";
+    let maiorQuantidade = 0;
 
-    let maiorValor = 0;
+    quantidadePorSetor.forEach((quantidade, setor) => {
 
-
-    valoresPorSetor.forEach((valor, setor) => {
-
-        if (valor > maiorValor) {
-
-            maiorValor = valor;
-
+        if (quantidade > maiorQuantidade) {
+            maiorQuantidade = quantidade;
             setorMaiorSaida = setor;
-
         }
 
     });
 
-
-    // Atualiza os cards.
+    // Atualiza os elementos HTML.
     if (cardTotalDispensacoes) {
-
         cardTotalDispensacoes.textContent =
-            totalDispensacoes.toLocaleString("pt-BR");
-
+            total.toLocaleString("pt-BR");
     }
 
     if (cardValorMovimentado) {
-
         cardValorMovimentado.textContent =
-            formatarMoeda(valorMovimentado);
-
+            formatarMoeda(valorTotal);
     }
 
     if (cardMediaDispensacao) {
-
         cardMediaDispensacao.textContent =
-            formatarMoeda(mediaDispensacao);
-
+            formatarMoeda(media);
     }
 
     if (cardSetorMaiorSaida) {
-
         cardSetorMaiorSaida.textContent =
             setorMaiorSaida;
-
     }
+
+    console.log("RESUMO DOS INDICADORES:", {
+        total,
+        valorTotal,
+        media,
+        setorMaiorSaida,
+        quantidadePorSetor
+    });
 }
+
 
 // PREENCHIMENTO DOS FILTROS
 
@@ -1344,7 +1506,9 @@ function abrirDetalhes(id: number): void {
             </div>
 
             <span class="status-dispensacao">
-                Dispensação
+                ${registro.parcial
+                    ? `Dispensação parcial ${iconeParcial()}`
+                    : "Dispensação"}
             </span>
 
         </div>
