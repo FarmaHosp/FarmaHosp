@@ -2,10 +2,12 @@
   "name": "farmahosp",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+"main": "dist/pages/index.js",
+"scripts": {
+  "build": "tsc",
+  "start": "node dist/pages/index.js",
+  "dev": "ts-node-dev src/pages/index.ts"
+},
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Railana-Ramos/FarmaHosp.git"
