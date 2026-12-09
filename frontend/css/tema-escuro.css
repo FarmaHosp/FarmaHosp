@@ -539,6 +539,78 @@ html[data-tema="escuro"] .botao-secundario:hover:not(:disabled) {
   background: #24385A;
 }
 
+/* Histórico de medicamentos cadastrados e excluídos (botão + pop-up) */
+html[data-tema="escuro"] .btn-historico {
+  background: #1B2B45;
+  border-color: rgba(76, 154, 255, 0.4);
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .btn-historico svg {
+  color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .btn-historico:hover:not(:disabled) {
+  background: #24385A;
+  border-color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .modal-caixa.modal-caixa--historico {
+  border-top-color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .historico-subtitulo,
+html[data-tema="escuro"] .historico-contagem,
+html[data-tema="escuro"] .historico-atalhos__rotulo {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .historico-filtros label {
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .historico-filtros input,
+html[data-tema="escuro"] .historico-filtros select {
+  background: var(--campo);
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .historico-atalho {
+  background: #162338;
+  border-color: #33466A;
+  color: var(--tinta);
+}
+
+html[data-tema="escuro"] .historico-atalho:hover:not(:disabled) {
+  background: #1B2B45;
+  border-color: #4C9AFF;
+}
+
+html[data-tema="escuro"] .historico-fechar {
+  color: var(--texto-suave);
+}
+
+html[data-tema="escuro"] .historico-fechar:hover:not(:disabled) {
+  background: var(--erro-fundo);
+  color: #FF7A6B;
+}
+
+html[data-tema="escuro"] .historico-rolagem {
+  border-color: var(--linha);
+}
+
+html[data-tema="escuro"] .historico-tabela thead th {
+  background: var(--campo);
+  color: var(--tinta);
+  border-bottom-color: var(--linha);
+}
+
+html[data-tema="escuro"] .historico-tabela tbody td {
+  color: var(--tinta);
+  border-bottom-color: var(--linha);
+}
+
 /* Prateleira: fundo e tábua de madeira mais escuros
    (o frasco âmbar e o rótulo branco continuam iguais: são "objetos") */
 html[data-tema="escuro"] .prateleira {
