@@ -113,7 +113,7 @@ function obterElemento<T extends HTMLElement>(
 
 // Tabela e pesquisa.
 const tabelaDispensacoes =
-    obterElemento<HTMLTableElement>("#tabela-dispensacoes");
+    obterElemento<HTMLTableSectionElement>("#tabela-dispensacoes");
 
 const campoBusca =
     obterElemento<HTMLInputElement>("#busca");
@@ -647,9 +647,10 @@ function agruparDispensacoes(
 
 function mostrarMensagemTabela(mensagem: string): void {
 
-    const corpo = tabelaDispensacoes?.tBodies[0];
+    const corpo = tabelaDispensacoes;
 
     if (!corpo) {
+        console.error("Corpo da tabela não encontrado.");
         return;
     }
 
@@ -666,7 +667,7 @@ function mostrarMensagemTabela(mensagem: string): void {
 
 function renderizarTabela(registros: Dispensacao[]): void {
 
-    const corpo = tabelaDispensacoes?.tBodies[0];
+    const corpo = tabelaDispensacoes;
 
     if (!corpo) {
         return;
