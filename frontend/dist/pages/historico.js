@@ -199,13 +199,15 @@ async function carregarHistorico() {
     carregandoHistorico = true;
     mostrarMensagemTabela("Carregando dispensações...");
     try {
-        // Consulta obrigatória: dispensações realizadas.
+        // Consulta as dispensações realizadas.
         const dadosDispensacoes = await buscarDadosAPI(URL_DISPENSACOES);
+        console.log("DISPENSAÇÕES RETORNADAS PELA API:", dadosDispensacoes);
         // Consulta complementar: informações das prescrições.
         let dadosPrescricoes = [];
         try {
             dadosPrescricoes =
                 await buscarDadosAPI(URL_PRESCRICOES);
+            console.log("PRESCRIÇÕES RETORNADAS PELA API:", dadosPrescricoes);
         }
         catch (erro) {
             console.warn("Não foi possível consultar as prescrições:", erro);
@@ -224,6 +226,9 @@ async function carregarHistorico() {
         });
         // Converte os dados recebidos para o formato da página.
         dispensacoes = agruparDispensacoes(dadosDispensacoes, mapaPrescricoes);
+        // Verifica o resultado do agrupamento.
+        console.log("DISPENSAÇÕES AGRUPADAS:", dispensacoes);
+        console.log("TOTAL DE DISPENSAÇÕES:", dispensacoes.length);
         // Atualiza os elementos da página.
         preencherFiltros();
         aplicarFiltros();
@@ -397,50 +402,52 @@ function atualizarQuantidadeRegistros(quantidade) {
 }
 // INDICADORES MENSAIS
 function atualizarIndicadoresMensais() {
-    const agora = new Date();
-    const mesAtual = agora.getMonth();
-    const anoAtual = agora.getFullYear();
-    // Considera somente dispensações do mês atual.
-    const registrosMensais = dispensacoes.filter((registro) => {
-        return (registro.dataHora.getMonth() === mesAtual &&
-            registro.dataHora.getFullYear() === anoAtual);
+    // Utiliza todas as dispensações recebidas da API.
+    const registros = dispensacoes;
+    const total = registros.length;
+    // Calcula o valor total movimentado.
+    const valorTotal = registros.reduce((soma, registro) => soma + registro.valorTotal, 0);
+    // Calcula a média por dispensação.
+    const media = total > 0 ? valorTotal / total : 0;
+    // Conta quantas dispensações cada setor possui.
+    const quantidadePorSetor = new Map();
+    registros.forEach((registro) => {
+        const setor = registro.setor;
+        quantidadePorSetor.set(setor, (quantidadePorSetor.get(setor) ?? 0) + 1);
     });
-    const totalDispensacoes = registrosMensais.length;
-    const valorMovimentado = registrosMensais.reduce((total, registro) => total + registro.valorTotal, 0);
-    const mediaDispensacao = totalDispensacoes > 0
-        ? valorMovimentado / totalDispensacoes
-        : 0;
-    // Soma o valor movimentado por setor.
-    const valoresPorSetor = new Map();
-    registrosMensais.forEach((registro) => {
-        const valorAtual = valoresPorSetor.get(registro.setor) ?? 0;
-        valoresPorSetor.set(registro.setor, valorAtual + registro.valorTotal);
-    });
+    // Identifica o setor com mais dispensações.
     let setorMaiorSaida = "—";
-    let maiorValor = 0;
-    valoresPorSetor.forEach((valor, setor) => {
-        if (valor > maiorValor) {
-            maiorValor = valor;
+    let maiorQuantidade = 0;
+    quantidadePorSetor.forEach((quantidade, setor) => {
+        if (quantidade > maiorQuantidade) {
+            maiorQuantidade = quantidade;
             setorMaiorSaida = setor;
         }
     });
-    // Atualiza os cards.
+    // Atualiza os elementos HTML.
     if (cardTotalDispensacoes) {
         cardTotalDispensacoes.textContent =
-            totalDispensacoes.toLocaleString("pt-BR");
+            total.toLocaleString("pt-BR");
     }
     if (cardValorMovimentado) {
         cardValorMovimentado.textContent =
-            formatarMoeda(valorMovimentado);
+            formatarMoeda(valorTotal);
     }
     if (cardMediaDispensacao) {
         cardMediaDispensacao.textContent =
-            formatarMoeda(mediaDispensacao);
+            formatarMoeda(media);
     }
     if (cardSetorMaiorSaida) {
         cardSetorMaiorSaida.textContent =
             setorMaiorSaida;
     }
+    console.log("RESUMO DOS INDICADORES:", {
+        total,
+        valorTotal,
+        media,
+        setorMaiorSaida,
+        quantidadePorSetor
+    });
 }
 // PREENCHIMENTO DOS FILTROS
 function preencherFiltros() {

@@ -435,6 +435,7 @@ async function buscarDadosAPI<T>(url: string): Promise<T[]> {
 // CARREGAMENTO DO HISTÓRICO
 
 
+
 async function carregarHistorico(): Promise<void> {
 
     // Evita consultas simultâneas.
@@ -453,12 +454,16 @@ async function carregarHistorico(): Promise<void> {
 
     try {
 
-        // Consulta obrigatória: dispensações realizadas.
+        // Consulta as dispensações realizadas.
         const dadosDispensacoes =
             await buscarDadosAPI<DispensacaoAPI>(
                 URL_DISPENSACOES
             );
 
+        console.log(
+            "DISPENSAÇÕES RETORNADAS PELA API:",
+            dadosDispensacoes
+        );
 
         // Consulta complementar: informações das prescrições.
         let dadosPrescricoes: PrescricaoAPI[] = [];
@@ -470,6 +475,11 @@ async function carregarHistorico(): Promise<void> {
                     URL_PRESCRICOES
                 );
 
+            console.log(
+                "PRESCRIÇÕES RETORNADAS PELA API:",
+                dadosPrescricoes
+            );
+
         } catch (erro) {
 
             console.warn(
@@ -478,7 +488,6 @@ async function carregarHistorico(): Promise<void> {
             );
 
         }
-
 
         // Cria um mapa para encontrar rapidamente uma prescrição pelo ID.
         const mapaPrescricoes =
@@ -502,13 +511,22 @@ async function carregarHistorico(): Promise<void> {
 
         });
 
-
         // Converte os dados recebidos para o formato da página.
         dispensacoes = agruparDispensacoes(
             dadosDispensacoes,
             mapaPrescricoes
         );
 
+        // Verifica o resultado do agrupamento.
+        console.log(
+            "DISPENSAÇÕES AGRUPADAS:",
+            dispensacoes
+        );
+
+        console.log(
+            "TOTAL DE DISPENSAÇÕES:",
+            dispensacoes.length
+        );
 
         // Atualiza os elementos da página.
         preencherFiltros();
@@ -542,6 +560,7 @@ async function carregarHistorico(): Promise<void> {
 
     }
 }
+
 
 // RELACIONAMENTO DAS DISPENSAÇÕES E PRESCRIÇÕES
 
@@ -787,103 +806,80 @@ function atualizarQuantidadeRegistros(
 
 // INDICADORES MENSAIS
 
+
 function atualizarIndicadoresMensais(): void {
 
-    const agora = new Date();
+    // Utiliza todas as dispensações recebidas da API.
+    const registros = dispensacoes;
 
-    const mesAtual = agora.getMonth();
+    const total = registros.length;
 
-    const anoAtual = agora.getFullYear();
-
-
-    // Considera somente dispensações do mês atual.
-    const registrosMensais = dispensacoes.filter((registro) => {
-
-        return (
-            registro.dataHora.getMonth() === mesAtual &&
-            registro.dataHora.getFullYear() === anoAtual
-        );
-
-    });
-
-
-    const totalDispensacoes = registrosMensais.length;
-
-
-    const valorMovimentado = registrosMensais.reduce(
-        (total, registro) => total + registro.valorTotal,
+    // Calcula o valor total movimentado.
+    const valorTotal = registros.reduce(
+        (soma, registro) => soma + registro.valorTotal,
         0
     );
 
+    // Calcula a média por dispensação.
+    const media = total > 0 ? valorTotal / total : 0;
 
-    const mediaDispensacao = totalDispensacoes > 0
-        ? valorMovimentado / totalDispensacoes
-        : 0;
+    // Conta quantas dispensações cada setor possui.
+    const quantidadePorSetor = new Map<string, number>();
 
+    registros.forEach((registro) => {
 
-    // Soma o valor movimentado por setor.
-    const valoresPorSetor = new Map<string, number>();
+        const setor = registro.setor;
 
-    registrosMensais.forEach((registro) => {
-
-        const valorAtual =
-            valoresPorSetor.get(registro.setor) ?? 0;
-
-        valoresPorSetor.set(
-            registro.setor,
-            valorAtual + registro.valorTotal
+        quantidadePorSetor.set(
+            setor,
+            (quantidadePorSetor.get(setor) ?? 0) + 1
         );
 
     });
 
-
+    // Identifica o setor com mais dispensações.
     let setorMaiorSaida = "—";
+    let maiorQuantidade = 0;
 
-    let maiorValor = 0;
+    quantidadePorSetor.forEach((quantidade, setor) => {
 
-
-    valoresPorSetor.forEach((valor, setor) => {
-
-        if (valor > maiorValor) {
-
-            maiorValor = valor;
-
+        if (quantidade > maiorQuantidade) {
+            maiorQuantidade = quantidade;
             setorMaiorSaida = setor;
-
         }
 
     });
 
-
-    // Atualiza os cards.
+    // Atualiza os elementos HTML.
     if (cardTotalDispensacoes) {
-
         cardTotalDispensacoes.textContent =
-            totalDispensacoes.toLocaleString("pt-BR");
-
+            total.toLocaleString("pt-BR");
     }
 
     if (cardValorMovimentado) {
-
         cardValorMovimentado.textContent =
-            formatarMoeda(valorMovimentado);
-
+            formatarMoeda(valorTotal);
     }
 
     if (cardMediaDispensacao) {
-
         cardMediaDispensacao.textContent =
-            formatarMoeda(mediaDispensacao);
-
+            formatarMoeda(media);
     }
 
     if (cardSetorMaiorSaida) {
-
         cardSetorMaiorSaida.textContent =
             setorMaiorSaida;
-
     }
+
+    console.log("RESUMO DOS INDICADORES:", {
+        total,
+        valorTotal,
+        media,
+        setorMaiorSaida,
+        quantidadePorSetor
+    });
 }
+
 
 // PREENCHIMENTO DOS FILTROS
 
