@@ -144,24 +144,24 @@ export const dispensacaoRepository = {
                 let quantidadeRestante = restante;
 
                 for (const lote of lotesResult.rows) {
+                    // Item já completo: não consome mais lotes.
+                    if (quantidadeRestante <= 0) {
+                        break;
+                    }
 
                     const medicamentoId = Number(lote.id);
 
                     // Se esse lote já foi considerado por outro item,
                     // utiliza o saldo atualizado em memória.
-                    const estoqueAtual = estoqueDisponivel.has(medicamentoId)
-                        ? estoqueDisponivel.get(medicamentoId)!
-                        : Number(lote.estoque);
+                    const estoqueAtual =
+                        estoqueDisponivel.get(medicamentoId) ??
+                        Number(lote.estoque);
 
                     if (estoqueAtual <= 0) {
                         continue;
                     }
 
-                    const quantidade = Math.min(
-                        estoqueAtual,
-                        quantidadeRestante
-                    );
-
+                    const quantidade = Math.min(estoqueAtual, quantidadeRestante);
                     const precoUnitario = Number(lote.preco);
 
                     itensProcessados.push({
@@ -171,16 +171,14 @@ export const dispensacaoRepository = {
                         preco_unitario: precoUnitario
                     });
 
-                    estoqueDisponivel.set(
-                        medicamentoId,
-                        estoqueAtual - quantidade
-                    );
+                    estoqueDisponivel.set(medicamentoId, estoqueAtual - quantidade);
 
                     quantidadeRestante -= quantidade;
                     valorTotal += quantidade * precoUnitario;
                     houveDispensacao = true;
                 }
 
+                // Faltou estoque para completar este item.
                 if (quantidadeRestante > 0) {
                     todosItensAtendidos = false;
                 }
