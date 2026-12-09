@@ -25,8 +25,7 @@ import {
   type Prescricao,
 } from "./prescricoes.js";
 
-// ALTERAÇÃO: a chave da sessão vem do config central (a mesma usada pelo login, pelo Meu Login e pelo Histórico).
-// Antes esta página procurava uma chave fixa ("farmahosp_usuario_logado") que o login não grava.
+// A chave da sessão vem do config central (a mesma usada pelo login, pelo Meu Login e pelo Histórico).
 import { CHAVE_SESSAO } from "./config.js";
 
 // Endereços da API (back-end)
@@ -34,13 +33,13 @@ const API_BASE: string = "https://farmahosp-bh74.onrender.com";
 const API_MEDICAMENTOS: string = `${API_BASE}/medicamentos`;
 const API_DISPENSACOES: string = `${API_BASE}/dispensacoes`;
 
-// ALTERAÇÃO: chave usada só como "sinal" para o Histórico (outra aba) recarregar depois de uma dispensação
+// Chave usada só como "sinal" para o Histórico (outra aba) recarregar depois de uma dispensação
 const CHAVE_SINAL_HISTORICO: string = "farmahosp_historico_sinal";
 
-// ALTERAÇÃO: de quanto em quanto tempo a página confere o estoque (reposição de medicamentos)
+// De quanto em quanto tempo a página confere o estoque (reposição de medicamentos)
 const INTERVALO_ESTOQUE_MS: number = 15000;
 
-// ALTERAÇÃO: sinal opcional que outras páginas (ex.: Catálogo) podem gravar no localStorage ao repor estoque,
+// Sinal opcional que outras páginas (ex.: Catálogo) podem gravar no localStorage ao repor estoque,
 // para esta página atualizar na hora, sem esperar o próximo ciclo
 const CHAVE_SINAL_ESTOQUE: string = "farmahosp_estoque_sinal";
 
@@ -51,7 +50,7 @@ interface UsuarioLogado {
   matricula: string;
 }
 
-// ALTERAÇÃO: lê o usuário da sessão gravada pelo login (CHAVE_SESSAO, normalmente no sessionStorage).
+// Lê o usuário da sessão gravada pelo login (CHAVE_SESSAO, normalmente no sessionStorage).
 // Aceita o formato do login do back-end ({ funcionario: { id, nome, matricula } })
 // e também o formato direto ({ funcionario_id | id, nome, matricula }).
 function obterUsuarioLogado(): UsuarioLogado | null {
@@ -76,7 +75,7 @@ function obterUsuarioLogado(): UsuarioLogado | null {
   }
 }
 
-// ALTERAÇÃO: avisa outras abas (ex.: Histórico aberto) que existe uma nova dispensação.
+// Avisa outras abas (ex.: Histórico aberto) que existe uma nova dispensação.
 // O historico.ts escuta o evento "storage" e recarrega a lista sozinho.
 function avisarHistorico(): void {
   try {
@@ -168,6 +167,27 @@ function formatarData(dataISO: string): string {
   return `${dia}/${mes}/${ano}`;
 }
 
+// ALTERAÇÃO (data/hora pt-BR): transforma um Date em "09/12/2026 às 14:30".
+// Usa o fuso de Brasília, então o horário sai certo mesmo que o back-end envie em UTC.
+function formatarDataHora(data: Date): string {
+  // Se a data for inválida, não mostra "Invalid Date" na tela
+  if (Number.isNaN(data.getTime())) return "data indisponível";
+
+  const fuso = "America/Sao_Paulo";
+  const dia = data.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: fuso,
+  });
+  const hora = data.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: fuso,
+  });
+  return `${dia} às ${hora}`;
+}
+
 // 24.9 -> "R$ 24,90"
 function formatarPreco(valor: number): string {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -257,7 +277,7 @@ if (resumoCheckinDl) {
   checkinResponsavel = dd;
 }
 
-// ALTERAÇÃO: aviso de DISPENSAÇÃO PARCIAL dentro do check-in (criado por código, igual ao campo "Responsável").
+// Aviso de DISPENSAÇÃO PARCIAL dentro do check-in (criado por código, igual ao campo "Responsável").
 // Fica escondido e só aparece quando a dispensação é parcial.
 const checkinAvisoParcial = document.createElement("div");
 checkinAvisoParcial.hidden = true;
@@ -390,7 +410,7 @@ function desenharPrescricoes(): void {
     if (p.id === idDestacado) cartaoPrescricao.classList.add("prescricao--destaque");
     cartaoPrescricao.dataset.id = String(p.id);
 
-    // Cabeçalho: número da prescrição, posição na fila e tempo de espera
+    // Cabeçalho: número da prescrição, posição na fila e data/hora de recebimento
     const cab = document.createElement("div");
     cab.className = "prescricao__cab";
     const numero = document.createElement("strong");
@@ -401,7 +421,9 @@ function desenharPrescricoes(): void {
     const tempo = document.createElement("time");
     tempo.className = "prescricao__tempo";
     tempo.dateTime = p.recebidaEm.toISOString();
-    tempo.textContent = tempoRelativo(p.recebidaEm);
+    // ALTERAÇÃO (data/hora pt-BR): mostra a data e a hora em pt-BR, com o tempo de espera entre parênteses
+    // Ex.: "09/12/2026 às 14:30 (há 5 min)"
+    tempo.textContent = `${formatarDataHora(p.recebidaEm)} (${tempoRelativo(p.recebidaEm)})`;
     cab.append(numero, fila, tempo);
 
     // Setor e leito
@@ -496,13 +518,12 @@ function filtrarDisponiveis(lista: MedicamentoAPI[]): Medicamento[] {
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-// Busca os medicamentos na API e atualiza a vitrine, a prévia e os alertas da fila
-// ALTERAÇÃO: soma do que NÃO poderá ser dispensado agora na prévia atual
+// Soma do que NÃO poderá ser dispensado agora na prévia atual
 function somaFaltas(): number {
   return plano.reduce((soma, p) => soma + p.faltando, 0);
 }
 
-// ALTERAÇÃO: compara a falta de antes com a de agora e avisa o usuário quando o estoque mudou
+// Compara a falta de antes com a de agora e avisa o usuário quando o estoque mudou
 function avisarMudancaEstoque(p: Prescricao, faltaAntes: number, faltaDepois: number): void {
   const numero = String(p.id).padStart(3, "0");
   if (faltaAntes > 0 && faltaDepois === 0) {
@@ -514,7 +535,8 @@ function avisarMudancaEstoque(p: Prescricao, faltaAntes: number, faltaDepois: nu
   }
 }
 
-// ALTERAÇÃO: "silencioso" = atualização automática (sem a mensagem "Carregando..." e sem apagar a tela se falhar)
+// Busca os medicamentos na API e atualiza a vitrine, a prévia e os alertas da fila
+// "silencioso" = atualização automática (sem a mensagem "Carregando..." e sem apagar a tela se falhar)
 async function carregarMedicamentos(silencioso: boolean = false): Promise<void> {
   if (!silencioso) {
     avisoVitrine.textContent = "Carregando medicamentos... (o servidor pode levar alguns segundos para acordar)";
@@ -549,7 +571,7 @@ async function carregarMedicamentos(silencioso: boolean = false): Promise<void> 
 // Desenha os cartões da vitrine (respeitando o texto da busca).
 // Os cartões são só informativos: não têm botão "Adicionar".
 function desenharVitrine(): void {
-  // ALTERAÇÃO: com a atualização automática, guarda a rolagem para a lista não "pular" para o topo
+  // Com a atualização automática, guarda a rolagem para a lista não "pular" para o topo
   const rolagem = grade.scrollTop;
   const rolagemPai = grade.parentElement?.scrollTop ?? 0;
   grade.innerHTML = "";
@@ -593,7 +615,7 @@ function desenharVitrine(): void {
     grade.appendChild(cartao);
   });
 
-  // ALTERAÇÃO: devolve a rolagem de antes
+  // Devolve a rolagem de antes
   grade.scrollTop = rolagem;
   if (grade.parentElement) grade.parentElement.scrollTop = rolagemPai;
 }
@@ -690,13 +712,13 @@ function atualizarTotal(): void {
   totalEl.textContent = formatarPreco(calcularTotal());
 }
 
-// ALTERAÇÃO: é dispensação PARCIAL quando algum item pode sair agora E algum item não tem estoque válido suficiente
+// É dispensação PARCIAL quando algum item pode sair agora E algum item não tem estoque válido suficiente
 // (mesma regra do back-end: dispensa o que existe e o restante continua pendente)
 function ehDispensacaoParcial(): boolean {
   return plano.some((p) => p.retiradas.length > 0) && plano.some((p) => p.faltando > 0);
 }
 
-// ALTERAÇÃO: "Finalizar dispensação" vira "Finalizar Dispensação Parcial" quando for o caso
+// "Finalizar dispensação" vira "Finalizar Dispensação Parcial" quando for o caso
 function atualizarBotaoFinalizar(): void {
   btnFinalizar.textContent = ehDispensacaoParcial() ? "Finalizar Dispensação Parcial" : "Finalizar dispensação";
 }
@@ -726,7 +748,7 @@ function atualizarAvisoPrescricao(): void {
 function desenharCarrinho(): void {
   listaCarrinho.innerHTML = "";
   atualizarAvisoPrescricao();
-  atualizarBotaoFinalizar(); // ALTERAÇÃO: segue a prévia (inclusive quando o estoque é reposto e deixa de ser parcial)
+  atualizarBotaoFinalizar(); // segue a prévia (inclusive quando o estoque é reposto e deixa de ser parcial)
 
   if (plano.length === 0) {
     const vazio = document.createElement("li");
@@ -808,7 +830,8 @@ async function abrirDispensacao(p: Prescricao): Promise<void> {
   campoSetor.value = p.setorNome; // mostra o setor como o back-end informou (ex.: "UTI Adulto")
   campoLeito.value = String(p.leito);
   campoPaciente.value = p.paciente;
-  origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida ${tempoRelativo(p.recebidaEm)}${p.status === "PARCIALMENTE_DISPENSADA" ? " · parcialmente dispensada" : ""}`;
+  // ALTERAÇÃO (data/hora pt-BR): "recebida em 09/12/2026 às 14:30 (há 5 min)"
+  origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida em ${formatarDataHora(p.recebidaEm)} (${tempoRelativo(p.recebidaEm)})${p.status === "PARCIALMENTE_DISPENSADA" ? " · parcialmente dispensada" : ""}`;
   campoBuscaVitrine.value = "";
 
   plano = planejarItens(p);
@@ -913,7 +936,7 @@ btnFinalizar.addEventListener("click", () => {
   checkinTotal.textContent = formatarPreco(resultado.total);
   checkinErro.textContent = "";
 
-  // ALTERAÇÃO: dispensação parcial -> aviso no check-in e botão de confirmação com o texto "parcial"
+  // Dispensação parcial -> aviso no check-in e botão de confirmação com o texto "parcial"
   preencherAvisoParcial(resultado.temFalta ? plano.filter((p) => p.faltando > 0).map(textoFalta) : []);
   checkinConfirmar.textContent = resultado.temFalta ? "Confirmar dispensação parcial" : "Confirmar dispensação";
 
@@ -985,11 +1008,14 @@ checkinConfirmar.addEventListener("click", async () => {
       throw new Error(String(corpo.mensagem ?? "") || "Nenhum medicamento disponível para dispensação.");
     }
 
-    // ALTERAÇÃO: a dispensação foi registrada no back-end -> avisa o Histórico (outras abas) para recarregar
+    // A dispensação foi registrada no back-end -> avisa o Histórico (outras abas) para recarregar
     avisarHistorico();
 
     // Avisos de estoque baixo enviados pelo back-end
     const alertas = Array.isArray(corpo.alertas) ? (corpo.alertas as unknown[]).map(String) : [];
+
+    // ALTERAÇÃO (data/hora pt-BR): data e hora do registro, no formato brasileiro
+    const registradaEm = formatarDataHora(new Date());
 
     // Fecha o check-in e volta para a lista de prescrições
     enviando = false;
@@ -997,7 +1023,7 @@ checkinConfirmar.addEventListener("click", async () => {
     resumoAtual = null;
     fecharDispensacao();
     mostrarMensagem(
-      `Dispensação registrada (${leito}) por ${usuarioAtual.nome} (${usuarioAtual.matricula}).` +
+      `Dispensação registrada (${leito}) em ${registradaEm} por ${usuarioAtual.nome} (${usuarioAtual.matricula}).` +
         (temFalta ? " Foi parcial: o restante continua pendente." : "") +
         (alertas.length > 0 ? ` ${alertas.join(" ")}` : ""),
     );
@@ -1009,7 +1035,7 @@ checkinConfirmar.addEventListener("click", async () => {
     enviando = false;
     checkinConfirmar.disabled = false;
     checkinVoltar.disabled = false;
-    // ALTERAÇÃO: mantém o texto "parcial" se o check-in continuar aberto (ex.: erro no envio)
+    // Mantém o texto "parcial" se o check-in continuar aberto (ex.: erro no envio)
     checkinConfirmar.textContent = temFalta ? "Confirmar dispensação parcial" : "Confirmar dispensação";
   }
 });
@@ -1025,7 +1051,7 @@ void recarregarPrescricoes();
 // Atualiza o "há X min" e as novas prescrições a cada 30 segundos
 window.setInterval(() => void recarregarPrescricoes(), 30000);
 
-// ALTERAÇÃO: confere o estoque sozinho (também com a dispensação aberta). Se o medicamento que faltava
+// Confere o estoque sozinho (também com a dispensação aberta). Se o medicamento que faltava
 // foi reposto, a prévia é refeita e a prescrição é liberada. Não roda enquanto o check-in está aberto
 // ou enquanto uma dispensação está sendo enviada, para não mudar o resumo que o usuário está conferindo.
 function atualizarEstoqueAutomaticamente(): void {
@@ -1041,7 +1067,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") atualizarEstoqueAutomaticamente();
 });
 
-// ALTERAÇÃO: se outra página (ex.: Catálogo) gravar este sinal ao repor estoque, atualiza na hora
+// Se outra página (ex.: Catálogo) gravar este sinal ao repor estoque, atualiza na hora
 window.addEventListener("storage", (evento) => {
   if (evento.key === CHAVE_SINAL_ESTOQUE) atualizarEstoqueAutomaticamente();
 });
