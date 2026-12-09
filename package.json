@@ -2,12 +2,9 @@
   "name": "farmahosp",
   "version": "1.0.0",
   "description": "",
-"main": "dist/pages/index.js",
-"scripts": {
-  "build": "tsc",
-  "start": "node dist/pages/index.js",
-  "dev": "ts-node-dev src/pages/index.ts"
-},
+  "scripts": {
+    "build": "tsc"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Railana-Ramos/FarmaHosp.git"
@@ -20,15 +17,5 @@
   "homepage": "https://github.com/Railana-Ramos/FarmaHosp#readme",
   "devDependencies": {
     "typescript": "^7.0.2"
-  },
-  "dependencies": {
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/node": "^26.6.11",
-    "@types/pg": "^8.23.1",
-    "cors": "^2.8.6",
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "pg": "^8.23.1"
   }
 }
