@@ -284,8 +284,9 @@ function agruparDispensacoes(dados, prescricoes) {
 }
 // MENSAGENS DA TABELA
 function mostrarMensagemTabela(mensagem) {
-    const corpo = tabelaDispensacoes?.tBodies[0];
+    const corpo = tabelaDispensacoes;
     if (!corpo) {
+        console.error("Corpo da tabela não encontrado.");
         return;
     }
     corpo.innerHTML = `
@@ -298,7 +299,7 @@ function mostrarMensagemTabela(mensagem) {
 }
 // RENDERIZAÇÃO DA TABELA
 function renderizarTabela(registros) {
-    const corpo = tabelaDispensacoes?.tBodies[0];
+    const corpo = tabelaDispensacoes;
     if (!corpo) {
         return;
     }
