@@ -602,7 +602,7 @@ async function carregarCatalogo(animarUltimo = false) {
     }
     catch (erro) {
         // Avisa o usuário e registra o detalhe no console
-        mostrarMensagem("Não foi possível carregar o catálogo. Verifique se a API está em execução.", true);
+        mostrarMensagem("Não foi possível carregar o catálogo. Tente novamente mais tarde.", true);
         console.error(erro);
     }
 }

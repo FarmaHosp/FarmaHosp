@@ -7,7 +7,7 @@
 // - Associação entre dispensações e prescrições
 // - Indicadores do mês atual
 // - Pesquisa e filtros
-// - Ordenação
+// - Ordenação (mais recente no topo por padrão)
 // - Modal de visualização dos detalhes
 // - Exportação para Excel e PDF
 // - Menu do usuário
@@ -22,6 +22,10 @@ const HIST_API_BASE = "https://farmahosp-bh74.onrender.com";
 
 const URL_DISPENSACOES = `${HIST_API_BASE}/dispensacoes`;
 const URL_PRESCRICOES = `${HIST_API_BASE}/prescricoes`;
+
+// ALTERAÇÃO (data/hora pt-BR): fuso fixo de Brasília.
+// Assim data e hora saem iguais para todos, mesmo que o navegador esteja em outro fuso.
+const FUSO = "America/Sao_Paulo";
 
 
 // INTERFACES
@@ -62,7 +66,7 @@ interface PrescricaoAPI {
     data_recebimento: string;
     status: string;
 
-    // ALTERAÇÃO: medicamentos prescritos (usados para saber se uma dispensação foi parcial)
+    // Medicamentos prescritos (usados para saber se uma dispensação foi parcial)
     medicamentos?: {
         nome_medicamento: string;
         quantidade: number | string;
@@ -74,7 +78,7 @@ interface InfoPrescricao {
     setor: string;
     paciente: string;
 
-    // ALTERAÇÃO: status da prescrição e o que foi prescrito
+    // Status da prescrição e o que foi prescrito
     status: string;
     itens: { nome: string; quantidade: number }[];
 }
@@ -104,7 +108,7 @@ interface Dispensacao {
 
     tipoMovimentacao: string;
 
-    // ALTERAÇÃO: true quando, depois desta dispensação, ainda faltava algo da prescrição
+    // true quando, depois desta dispensação, ainda faltava algo da prescrição
     parcial: boolean;
 
     itens: ItemDispensado[];
@@ -311,38 +315,34 @@ function formatarMoeda(valor: number): string {
 }
 
 
-// Formata datas.
+// ALTERAÇÃO (data/hora pt-BR): formata a data (dd/mm/aaaa) no fuso de Brasília.
 function formatarData(data: Date): string {
-    return data.toLocaleDateString("pt-BR");
+    return data.toLocaleDateString("pt-BR", { timeZone: FUSO });
 }
 
 
-// Formata horários.
+// ALTERAÇÃO (data/hora pt-BR): formata o horário (hh:mm) no fuso de Brasília.
 function formatarHorario(data: Date): string {
     return data.toLocaleTimeString("pt-BR", {
         hour: "2-digit",
-        minute: "2-digit"
+        minute: "2-digit",
+        timeZone: FUSO
     });
 }
 
 
-// Converte datas recebidas da API.
+// ALTERAÇÃO (data/hora pt-BR): o formato brasileiro (DD/MM/YYYY) é testado PRIMEIRO.
+// Antes, o navegador tentava ler "09/12/2026" como MM/DD (12 de setembro) sem dar erro,
+// o que trocava dia e mês e bagunçava a ordem do histórico.
 function converterDataDoBackend(valor: string): Date {
 
     if (!valor) {
         return new Date(0);
     }
 
-    // Primeiro tenta interpretar datas ISO.
-    const dataISO = new Date(valor);
-
-    if (!Number.isNaN(dataISO.getTime())) {
-        return dataISO;
-    }
-
-    // Trata o formato DD/MM/YYYY, HH:MM:SS.
-    const correspondencia = valor.match(
-        /^(\d{2})\/(\d{2})\/(\d{4})(?:,\s*(\d{2}):(\d{2}):(\d{2}))?$/
+    // 1º: formato brasileiro DD/MM/YYYY[, HH:MM[:SS]].
+    const correspondencia = valor.trim().match(
+        /^(\d{2})\/(\d{2})\/(\d{4})(?:[,\s]+(\d{2}):(\d{2})(?::(\d{2}))?)?$/
     );
 
     if (correspondencia) {
@@ -363,6 +363,13 @@ function converterDataDoBackend(valor: string): Date {
             minuto,
             segundo
         );
+    }
+
+    // 2º: datas ISO (ex.: 2026-12-09T17:30:00.000Z).
+    const dataISO = new Date(valor);
+
+    if (!Number.isNaN(dataISO.getTime())) {
+        return dataISO;
     }
 
     return new Date(0);
@@ -395,21 +402,22 @@ function formatarLeito(leitoId: number): string {
 }
 
 
-// Retorna uma data no formato YYYY-MM-DD.
+// ALTERAÇÃO (data/hora pt-BR): retorna a data no formato YYYY-MM-DD, no fuso de Brasília.
+// ("en-CA" é só um truque do JavaScript para obter o formato ano-mês-dia.)
 function obterDataISO(data: Date): string {
+    return data.toLocaleDateString("en-CA", { timeZone: FUSO });
+}
 
-    const ano = data.getFullYear();
 
-    const mes = String(data.getMonth() + 1).padStart(2, "0");
-
-    const dia = String(data.getDate()).padStart(2, "0");
-
-    return `${ano}-${mes}-${dia}`;
+// ALTERAÇÃO (data/hora pt-BR): data e hora completas ("09/12/2026, 14:30:00") no fuso de Brasília.
+// Usada nas exportações para Excel e PDF.
+function formatarDataHoraCompleta(data: Date): string {
+    return data.toLocaleString("pt-BR", { timeZone: FUSO });
 }
 
 
 
-// ALTERAÇÃO: ÍCONE DE DISPENSAÇÃO PARCIAL
+// ÍCONE DE DISPENSAÇÃO PARCIAL
 // Triângulo de alerta com um "P" no meio. Os estilos estão no próprio SVG, então não depende do CSS da página.
 
 function iconeParcial(): string {
@@ -717,21 +725,22 @@ function agruparDispensacoes(
     });
 
 
-    // ALTERAÇÃO: descobre quais dispensações foram parciais.
+    // Descobre quais dispensações foram parciais.
     marcarParciais(registros, prescricoes);
 
 
-    // Mais recentes primeiro.
+    // ALTERAÇÃO (ordenação): mais recentes primeiro.
+    // Desempate pelo id (sempre cresce): se as datas forem iguais ou inválidas, o maior id fica no topo.
     return registros.sort((a, b) => {
 
-        return b.dataHora.getTime() - a.dataHora.getTime();
+        return b.dataHora.getTime() - a.dataHora.getTime() || b.id - a.id;
 
     });
 
 }
 
 
-// ALTERAÇÃO: MARCAÇÃO DAS DISPENSAÇÕES PARCIAIS
+// MARCAÇÃO DAS DISPENSAÇÕES PARCIAIS
 //
 // A API não diz se uma dispensação foi parcial, então a página calcula:
 // para cada prescrição, percorre as dispensações da mais antiga para a mais nova, somando o que já foi
@@ -1289,12 +1298,14 @@ function aplicarFiltros(): void {
 
 
 // ORDENAÇÃO
+// ALTERAÇÃO (ordenação): desempate pelo id em todas as datas.
+// Padrão ("data-recente"): a dispensação mais recente fica no topo.
 
 function ordenarRegistros(
     registros: Dispensacao[]
 ): Dispensacao[] {
 
-    const ordenacao = ordenarPor?.value ?? "data-recente";
+    const ordenacao = ordenarPor?.value || "data-recente";
 
 
     switch (ordenacao) {
@@ -1303,21 +1314,21 @@ function ordenarRegistros(
 
             return registros.sort(
                 (a, b) =>
-                    a.dataHora.getTime() - b.dataHora.getTime()
+                    a.dataHora.getTime() - b.dataHora.getTime() || a.id - b.id
             );
 
 
         case "valor-maior":
 
             return registros.sort(
-                (a, b) => b.valorTotal - a.valorTotal
+                (a, b) => b.valorTotal - a.valorTotal || b.id - a.id
             );
 
 
         case "valor-menor":
 
             return registros.sort(
-                (a, b) => a.valorTotal - b.valorTotal
+                (a, b) => a.valorTotal - b.valorTotal || b.id - a.id
             );
 
 
@@ -1334,7 +1345,7 @@ function ordenarRegistros(
 
             return registros.sort(
                 (a, b) =>
-                    b.dataHora.getTime() - a.dataHora.getTime()
+                    b.dataHora.getTime() - a.dataHora.getTime() || b.id - a.id
             );
 
     }
@@ -1644,7 +1655,8 @@ async function exportarExcel(): Promise<boolean> {
 
             ["FarmaHosp - Relatório de Histórico"],
 
-            ["Data de exportação", new Date().toLocaleString("pt-BR")],
+            // ALTERAÇÃO (data/hora pt-BR): data de exportação no fuso de Brasília
+            ["Data de exportação", formatarDataHoraCompleta(new Date())],
 
             ["Total de dispensações", registros.length],
 
@@ -1813,8 +1825,9 @@ async function exportarPDF(): Promise<boolean> {
 
         documento.setFontSize(9);
 
+        // ALTERAÇÃO (data/hora pt-BR): data de exportação no fuso de Brasília
         documento.text(
-            `Exportado em: ${new Date().toLocaleString("pt-BR")}`,
+            `Exportado em: ${formatarDataHoraCompleta(new Date())}`,
             14,
             23
         );
@@ -1921,6 +1934,7 @@ async function exportarPDF(): Promise<boolean> {
 }
 
 // REGISTROS VISÍVEIS PARA EXPORTAÇÃO
+// ALTERAÇÃO (ordenação): mantém a ordem exibida na tabela (mais recente no topo) também na exportação.
 
 function obterRegistrosVisiveis(): Dispensacao[] {
 
@@ -1938,11 +1952,14 @@ function obterRegistrosVisiveis(): Dispensacao[] {
     ).map((linha) => Number(linha.dataset.id));
 
 
-    return dispensacoes.filter((registro) => {
+    const porId = new Map<number, Dispensacao>(
+        dispensacoes.map((registro) => [registro.id, registro])
+    );
 
-        return idsVisiveis.includes(registro.id);
 
-    });
+    return idsVisiveis
+        .map((id) => porId.get(id))
+        .filter((registro): registro is Dispensacao => registro !== undefined);
 
 }
 
