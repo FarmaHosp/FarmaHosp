@@ -151,6 +151,15 @@
         <input type="text" id="paciente" readonly autocomplete="off">
       </label>
 
+      <!-- ALTERAÇÃO (médico/CRM): médico responsável pela prescrição (somente leitura, igual ao Paciente) -->
+      <label for="medico">Médico
+        <input type="text" id="medico" readonly autocomplete="off">
+      </label>
+
+      <label for="crm">CRM
+        <input type="text" id="crm" readonly autocomplete="off">
+      </label>
+
       <!-- Aviso quando algum medicamento prescrito não tem lote válido em estoque -->
       <p id="aviso-prescricao" class="disp-alerta" role="alert"></p>
 
@@ -179,6 +188,9 @@
         <div><dt>Setor</dt><dd id="checkin-setor"></dd></div>
         <div><dt>Leito</dt><dd id="checkin-leito"></dd></div>
         <div><dt>Paciente</dt><dd id="checkin-paciente"></dd></div>
+        <!-- ALTERAÇÃO (médico/CRM): conferência do médico no check-in -->
+        <div><dt>Médico</dt><dd id="checkin-medico"></dd></div>
+        <div><dt>CRM</dt><dd id="checkin-crm"></dd></div>
       </dl>
 
       <div class="disp-tabela-rolagem">

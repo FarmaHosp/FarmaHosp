@@ -5,6 +5,9 @@
 // O front só lê e mostra: quem cria as prescrições, escolhe os lotes e atualiza o status é o back-end.
 // ============================================================
 
+// ALTERAÇÃO (médico/CRM): módulo com a escolha do médico (dados do back-end ou fictícios)
+import { escolherMedico } from "./medico.js";
+
 // ---------- Tipos ----------
 
 // Setores oficiais do sistema (iguais ao enum SetorEnfermaria do back-end)
@@ -31,6 +34,8 @@ export interface Prescricao {
   setorClasse: string; // sufixo da classe CSS do setor ("uti", "enfermaria", "clinica")
   leito: number; // número do leito (leito_id do back-end)
   paciente: string;
+  medico: string; // ALTERAÇÃO (médico/CRM): nome do médico que fez a prescrição
+  crm: string; // ALTERAÇÃO (médico/CRM): CRM do médico (ex.: "CRM/SP 184532")
   medicamentos: string[]; // nomes (para exibir) dos itens que ainda faltam dispensar
   itens: ItemPrescricao[];
   recebidaEm: Date;
@@ -177,6 +182,10 @@ function normalizarPrescricao(bruto: unknown, historico: Map<string, number>): P
   const setor = interpretarSetor(p.setor);
   const idExterno = Number(p.id_externo);
 
+  // ALTERAÇÃO (médico/CRM): usa o médico enviado pelo back-end (medico_nome / medico_crm).
+  // Se o back-end ainda não enviar, usa um médico fictício fixo para o id desta prescrição.
+  const medico = escolherMedico(id, p.medico_nome ?? p.medico, p.medico_crm ?? p.crm);
+
   return {
     id,
     idExterno: Number.isInteger(idExterno) && idExterno > 0 ? idExterno : undefined,
@@ -186,6 +195,8 @@ function normalizarPrescricao(bruto: unknown, historico: Map<string, number>): P
     setorClasse: INFO_SETOR[setor].classe,
     leito: Number(p.leito_id ?? 0),
     paciente: String(p.paciente ?? "").trim() || "Não informado",
+    medico: medico.nome, // ALTERAÇÃO (médico/CRM)
+    crm: medico.crm, // ALTERAÇÃO (médico/CRM)
     medicamentos: itens.filter((i) => i.restante > 0).map((i) => i.nome),
     itens,
     recebidaEm: Number.isNaN(data.getTime()) ? new Date() : data,

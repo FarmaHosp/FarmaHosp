@@ -453,7 +453,7 @@ function desenharPrescricoes(): void {
     const link = document.createElement("a");
     link.className = "presc__link";
     link.href = urlDaPrescricao(p.id);
-    link.setAttribute("aria-label", `Abrir na Dispensação: ${rotuloSetor}, leito ${p.leito}, paciente ${p.paciente}`);
+    link.setAttribute("aria-label", `Abrir na Dispensação: ${rotuloSetor}, leito ${p.leito}, paciente ${p.paciente}, médico ${p.medico}, ${p.crm}`);
 
     // Topo: setor, leito e há quanto tempo chegou
     const topo = document.createElement("div");
@@ -478,6 +478,15 @@ function desenharPrescricoes(): void {
     nomePaciente.textContent = p.paciente;
     paciente.appendChild(nomePaciente);
 
+    // ALTERAÇÃO (médico/CRM): médico que fez a prescrição e o CRM dele.
+    // Usa a mesma classe do paciente para herdar o mesmo visual (não precisa mexer no CSS).
+    const medico = document.createElement("p");
+    medico.className = "presc__paciente presc__medico";
+    medico.append("Médico: ");
+    const nomeMedico = document.createElement("strong");
+    nomeMedico.textContent = p.medico;
+    medico.append(nomeMedico, ` · ${p.crm}`);
+
     // Medicamentos prescritos
     const meds = document.createElement("ul");
     meds.className = "presc__meds";
@@ -494,7 +503,7 @@ function desenharPrescricoes(): void {
     acao.className = "presc__acao";
     acao.textContent = "Abrir na Dispensação →";
 
-    link.append(topo, paciente, meds, acao);
+    link.append(topo, paciente, medico, meds, acao); // ALTERAÇÃO (médico/CRM): "medico" entra no card
     cartao.appendChild(link);
     listaPrescricoes.appendChild(cartao);
   });

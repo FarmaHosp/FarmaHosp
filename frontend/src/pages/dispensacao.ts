@@ -146,6 +146,8 @@ interface ResumoCheckin {
   leito: string;
   setor: string;
   paciente: string;
+  medico: string; // ALTERAÇÃO (médico/CRM)
+  crm: string; // ALTERAÇÃO (médico/CRM)
   total: number;
   usuario: UsuarioLogado;
   prescricaoId: number;
@@ -246,6 +248,9 @@ const origemPrescricao = obter<HTMLElement>("prescricao-origem");
 const campoSetor = obter<HTMLInputElement>("setor");
 const campoLeito = obter<HTMLInputElement>("leito");
 const campoPaciente = obter<HTMLInputElement>("paciente");
+// ALTERAÇÃO (médico/CRM): campos somente leitura do médico e do CRM
+const campoMedico = obter<HTMLInputElement>("medico");
+const campoCrm = obter<HTMLInputElement>("crm");
 const avisoPrescricao = obter<HTMLElement>("aviso-prescricao");
 const listaCarrinho = obter<HTMLElement>("lista-carrinho");
 const totalEl = obter<HTMLElement>("total");
@@ -257,6 +262,9 @@ const modal = obter<HTMLElement>("modal-checkin");
 const checkinSetor = obter<HTMLElement>("checkin-setor");
 const checkinLeito = obter<HTMLElement>("checkin-leito");
 const checkinPaciente = obter<HTMLElement>("checkin-paciente");
+// ALTERAÇÃO (médico/CRM): médico e CRM no check-in
+const checkinMedico = obter<HTMLElement>("checkin-medico");
+const checkinCrm = obter<HTMLElement>("checkin-crm");
 const checkinItens = obter<HTMLElement>("checkin-itens");
 const checkinTotal = obter<HTMLElement>("checkin-total");
 const checkinErro = obter<HTMLElement>("checkin-erro");
@@ -444,6 +452,14 @@ function desenharPrescricoes(): void {
     nomePaciente.textContent = p.paciente;
     paciente.appendChild(nomePaciente);
 
+    // ALTERAÇÃO (médico/CRM): médico e CRM no card da prescrição (mesma classe do paciente = mesmo visual)
+    const medico = document.createElement("p");
+    medico.className = "prescricao__paciente prescricao__medico";
+    medico.append("Médico: ");
+    const nomeMedico = document.createElement("strong");
+    nomeMedico.textContent = p.medico;
+    medico.append(nomeMedico, ` · ${p.crm}`);
+
     // Medicamentos prescritos
     const meds = document.createElement("ul");
     meds.className = "prescricao__meds";
@@ -459,7 +475,7 @@ function desenharPrescricoes(): void {
     acao.className = "prescricao__acao";
     acao.textContent = "Clique para dispensar →";
 
-    cartaoPrescricao.append(cab, local, paciente, meds, acao);
+    cartaoPrescricao.append(cab, local, paciente, medico, meds, acao); // ALTERAÇÃO (médico/CRM)
 
     // Se algum medicamento não tem estoque válido suficiente, o card fica amarelo e ganha o ícone de alerta
     const faltas = medicamentosCarregados ? itensComFalta(p) : [];
@@ -830,6 +846,8 @@ async function abrirDispensacao(p: Prescricao): Promise<void> {
   campoSetor.value = p.setorNome; // mostra o setor como o back-end informou (ex.: "UTI Adulto")
   campoLeito.value = String(p.leito);
   campoPaciente.value = p.paciente;
+  campoMedico.value = p.medico; // ALTERAÇÃO (médico/CRM)
+  campoCrm.value = p.crm; // ALTERAÇÃO (médico/CRM)
   // ALTERAÇÃO (data/hora pt-BR): "recebida em 09/12/2026 às 14:30 (há 5 min)"
   origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida em ${formatarDataHora(p.recebidaEm)} (${tempoRelativo(p.recebidaEm)})${p.status === "PARCIALMENTE_DISPENSADA" ? " · parcialmente dispensada" : ""}`;
   campoBuscaVitrine.value = "";
@@ -850,6 +868,8 @@ function fecharDispensacao(): void {
   campoSetor.value = "";
   campoLeito.value = "";
   campoPaciente.value = "";
+  campoMedico.value = ""; // ALTERAÇÃO (médico/CRM)
+  campoCrm.value = ""; // ALTERAÇÃO (médico/CRM)
   avisoPrescricao.textContent = "";
   desenharCarrinho();
 
@@ -890,6 +910,8 @@ function validarPrescricao(): { erro: string } | ResumoCheckin {
     leito: `Leito ${String(prescricaoAtual.leito).padStart(2, "0")}`,
     setor: prescricaoAtual.setorNome,
     paciente: prescricaoAtual.paciente,
+    medico: prescricaoAtual.medico, // ALTERAÇÃO (médico/CRM)
+    crm: prescricaoAtual.crm, // ALTERAÇÃO (médico/CRM)
     total,
     usuario,
     prescricaoId: prescricaoAtual.id,
@@ -917,6 +939,8 @@ btnFinalizar.addEventListener("click", () => {
   checkinSetor.textContent = resultado.setor;
   checkinLeito.textContent = resultado.leito;
   checkinPaciente.textContent = resultado.paciente;
+  checkinMedico.textContent = resultado.medico; // ALTERAÇÃO (médico/CRM)
+  checkinCrm.textContent = resultado.crm; // ALTERAÇÃO (médico/CRM)
   if (checkinResponsavel) {
     checkinResponsavel.textContent = `${resultado.usuario.nome} (${resultado.usuario.matricula})`;
   }
