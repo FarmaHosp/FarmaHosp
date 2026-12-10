@@ -132,7 +132,7 @@ Integrantes listados em ordem alfabética:
 * **Arthur Rodrigues** — QA (Garantia de Qualidade, Testes Funcionais & Revisão Documental)
 * **Francisco José** — Desenvolvimento Backend, Banco de Dados & Deploy
 * **Guilherme Brito** — Desenvolvimento Frontend (Histórico & Login)
-* **Julia Emilly** — Desenvolvimento Frontend (Catálogo & Dispensação)
+* **Julia Carvalho** — Desenvolvimento Frontend (Inicio, Catálogo & Dispensação)
 * **Railana Ramos** — Desenvolvimento Frontend (Dashboard KPIs & Login)
 * **Robson Ferreira** — Desenvolvimento Backend, Banco de Dados
 
