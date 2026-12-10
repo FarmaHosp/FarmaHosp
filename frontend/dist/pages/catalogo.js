@@ -3,7 +3,12 @@
 // Responsável por: consumir a API,
 // listar os medicamentos, pesquisar e filtrar por situação e quantidade
 // na tabela, espelhar os campos no frasco, animar o cadastro e excluir.
+// Também guarda e exibe o HISTÓRICO de medicamentos cadastrados e excluídos
+// (com data, hora e login do usuário), com filtros por ação, nome, lote e período.
+// Os medicamentos que já estão na API entram no histórico como cadastros simulados.
 // ============================================================
+// Chave onde o login guarda a sessão do usuário (a mesma usada no meulogin.ts)
+import { CHAVE_SESSAO } from "./config.js";
 // Endereço da API de medicamentos (ajuste a porta/rota conforme o seu back-end)
 const API_URL = "https://farmahosp-bh74.onrender.com/medicamentos";
 // Quantidade máxima de frascos exibidos na prateleira (2 andares x 4 frascos)
@@ -23,6 +28,21 @@ const ROTULOS_FILTRO = {
     alerta: "Perto do vencimento",
     ok: "Válidos",
 };
+// Chave usada para guardar o histórico no navegador (localStorage)
+const CHAVE_HISTORICO = "farmahosp-historico-medicamentos";
+// ---------- Histórico: cadastros SIMULADOS dos medicamentos que já vêm da API ----------
+// A API só devolve o estoque atual (não informa quando nem quem cadastrou cada lote).
+// Para o histórico já nascer preenchido, cada medicamento da API entra como "cadastrado",
+// com uma data e um cadastrante FICTÍCIOS. Para desligar, troque para false.
+const SIMULAR_CADASTROS_DA_API = true;
+// Funcionários usados no sorteio fixo dos cadastros simulados (mesmo formato do login real)
+const CADASTRANTES_FICTICIOS = [
+    "Ana Paula Costa (mat. FARM001)",
+    "Carlos Eduardo Mendes (mat. FARM002)",
+    "Mariana Rocha Silva (mat. FARM003)",
+];
+// Texto usado quando não foi possível descobrir quem está logado
+const USUARIO_DESCONHECIDO = "Usuário não identificado";
 // Remove do nome a forma farmacêutica (cápsula, comprimido, ampola...), o volume
 // da embalagem (ex.: "2mL" depois de "Ampola") e a via "IV".
 // "Dipirona Sódica 500mg/mL Ampola 2mL" -> "Dipirona Sódica 500mg/mL"
@@ -106,6 +126,18 @@ const modalMotivo = obter("modal-motivo");
 const modalErro = obter("modal-erro");
 const modalCancelar = obter("modal-cancelar");
 const modalConfirmar = obter("modal-confirmar");
+// Histórico: botão que abre o pop-up e elementos do pop-up
+const btnHistorico = obter("btn-historico");
+const modalHistorico = obter("modal-historico");
+const btnFecharHistorico = obter("historico-fechar");
+const filtroHistTipo = obter("hist-filtro-tipo");
+const filtroHistNome = obter("hist-filtro-nome");
+const filtroHistLote = obter("hist-filtro-lote");
+const filtroHistDe = obter("hist-filtro-de");
+const filtroHistAte = obter("hist-filtro-ate");
+const btnLimparHistorico = obter("hist-limpar");
+const contagemHistorico = obter("historico-contagem");
+const tabelaHistorico = obter("tabela-historico");
 // Medicamento que está aguardando confirmação de exclusão (null = nenhum)
 let medicamentoParaExcluir = null;
 // Lista completa vinda da API. A tabela mostra apenas a parte que passa na busca e nos filtros
@@ -635,6 +667,8 @@ modalConfirmar.addEventListener("click", async () => {
     // Segurança: precisa haver um medicamento selecionado
     if (!medicamentoParaExcluir || medicamentoParaExcluir.id === undefined)
         return;
+    // HISTÓRICO: guarda uma cópia do medicamento, pois fecharModal() limpa a variável original
+    const excluido = medicamentoParaExcluir;
     // O motivo é obrigatório
     const motivo = modalMotivo.value.trim();
     if (!motivo) {
@@ -644,6 +678,8 @@ modalConfirmar.addEventListener("click", async () => {
     try {
         // Envia a exclusão com o motivo
         await excluirMedicamento(medicamentoParaExcluir.id, motivo);
+        // HISTÓRICO: a exclusão deu certo, então registra (data/hora + login + motivo)
+        registrarHistorico("excluido", excluido, motivo);
         // Fecha o pop-up e avisa o usuário
         fecharModal();
         mostrarMensagem("Medicamento excluído com sucesso.");
@@ -689,6 +725,8 @@ formulario.addEventListener("submit", async (evento) => {
     try {
         // Envia para a API e espera terminar
         await enviarMedicamento(novo);
+        // HISTÓRICO: o cadastro deu certo, então registra (data/hora + login de quem cadastrou)
+        registrarHistorico("cadastrado", novo);
         // Para o balanço
         frasco.classList.remove("girando");
         // Anima o frasco indo para a prateleira
@@ -714,9 +752,258 @@ formulario.addEventListener("submit", async (evento) => {
         formulario.querySelectorAll("button").forEach((b) => (b.disabled = false));
     }
 });
+// ---------- 8) Histórico de medicamentos cadastrados e excluídos ----------
+// O histórico fica guardado no navegador (localStorage), no mesmo computador em que a ação foi feita.
+// Todo o acesso ao armazenamento está nas funções lerHistorico() e salvarHistorico():
+// se o back-end passar a guardar o histórico, só essas duas funções precisam mudar.
+// Descobre quem está logado lendo a sessão gravada pelo login (CHAVE_SESSAO).
+// Aceita { funcionario: { nome, matricula } } ou { nome, matricula } direto, como no meulogin.ts.
+// Devolve "Nome (mat. 12345)"; sem sessão válida, devolve "Usuário não identificado".
+function obterUsuarioLogado() {
+    try {
+        // A sessão fica no sessionStorage; se não estiver lá, tenta o localStorage
+        const bruto = sessionStorage.getItem(CHAVE_SESSAO) ?? localStorage.getItem(CHAVE_SESSAO);
+        if (!bruto)
+            return USUARIO_DESCONHECIDO;
+        // Converte o texto salvo em objeto
+        const lido = JSON.parse(bruto);
+        // Os dados podem estar dentro de "funcionario" ou direto no objeto
+        const dados = (typeof lido.funcionario === "object" && lido.funcionario !== null ? lido.funcionario : lido);
+        // Nome e matrícula (a matrícula é o "login" do funcionário)
+        const nome = String(dados.nome ?? "").trim();
+        const matricula = String(dados.matricula ?? "").trim();
+        if (nome && matricula)
+            return `${nome} (mat. ${matricula})`;
+        if (matricula)
+            return `mat. ${matricula}`;
+        if (nome)
+            return nome;
+    }
+    catch {
+        // Sessão ilegível ou armazenamento bloqueado: cai no texto padrão abaixo
+    }
+    return USUARIO_DESCONHECIDO;
+}
+// Gera um registro "cadastrado" simulado para cada medicamento que está na API.
+// É DETERMINÍSTICO: o mesmo medicamento sempre recebe a mesma data e o mesmo cadastrante
+// (calculados a partir do id), então o histórico não muda a cada vez que a página abre.
+function gerarCadastrosDaApi() {
+    // Recurso desligado: não gera nada
+    if (!SIMULAR_CADASTROS_DA_API)
+        return [];
+    // Lotes que já têm um cadastro REAL no histórico (esses não ganham registro simulado, para não duplicar)
+    const lotesReais = new Set(lerHistorico()
+        .filter((r) => r.acao === "cadastrado")
+        .map((r) => normalizar(r.lote)));
+    // Data de partida da simulação: 05/01/2026, às 08:00
+    const inicio = new Date(2026, 0, 5, 8, 0, 0);
+    const agora = Date.now();
+    return listaAtual
+        .filter((m) => m.id !== undefined && !lotesReais.has(normalizar(m.lote)))
+        .map((m) => {
+        const id = m.id;
+        // A cada medicamento, a data avança 3 dias e meio em relação ao anterior
+        const dias = Math.floor((id - 1) * 3.5);
+        // Horário entre 08:00 e 16:59, variando com o id
+        const minutos = (id * 37) % 540;
+        const data = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + dias, 8, minutos);
+        // Nunca cria um cadastro "no futuro"
+        const dataHora = new Date(Math.min(data.getTime(), agora)).toISOString();
+        return {
+            id: `api-${id}`,
+            acao: "cadastrado",
+            dataHora,
+            // Revezamento fixo entre os três funcionários
+            usuario: CADASTRANTES_FICTICIOS[id % CADASTRANTES_FICTICIOS.length],
+            nome: m.nome,
+            lote: m.lote,
+            validade: m.validade,
+            quantidade: m.quantidade,
+        };
+    });
+}
+// Lê o histórico guardado no navegador (devolve lista vazia se não houver nada)
+function lerHistorico() {
+    try {
+        const bruto = localStorage.getItem(CHAVE_HISTORICO);
+        if (!bruto)
+            return [];
+        const dados = JSON.parse(bruto);
+        return Array.isArray(dados) ? dados : [];
+    }
+    catch {
+        // Dado corrompido ou sem acesso: começa com lista vazia
+        return [];
+    }
+}
+// Salva o histórico no navegador
+function salvarHistorico(lista) {
+    try {
+        localStorage.setItem(CHAVE_HISTORICO, JSON.stringify(lista));
+    }
+    catch (erro) {
+        // Falhar ao salvar o histórico nunca deve atrapalhar o cadastro/exclusão
+        console.error("Não foi possível salvar o histórico.", erro);
+    }
+}
+// Acrescenta um registro ao histórico (data/hora atuais + login do usuário logado)
+function registrarHistorico(acao, m, motivo) {
+    // Monta o registro
+    const registro = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        acao,
+        dataHora: new Date().toISOString(),
+        usuario: obterUsuarioLogado(),
+        nome: m.nome,
+        lote: m.lote,
+        validade: m.validade,
+        quantidade: m.quantidade,
+    };
+    // O motivo só existe nas exclusões
+    if (motivo)
+        registro.motivo = motivo;
+    // Lê a lista atual, acrescenta o novo registro e salva
+    const lista = lerHistorico();
+    lista.push(registro);
+    salvarHistorico(lista);
+}
+// Converte uma data em "AAAA-MM-DD" no horário local (mesmo formato dos campos <input type="date">)
+function paraDataLocal(data) {
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
+    return `${data.getFullYear()}-${mes}-${dia}`;
+}
+// Converte o momento ISO em "09/12/2026 14:32:10"
+function formatarDataHora(dataHoraISO) {
+    return new Date(dataHoraISO).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "medium" });
+}
+// Aplica os filtros (ação, nome, lote e período) e redesenha a tabela do histórico
+function aplicarFiltroHistorico() {
+    // Lê o que o usuário escolheu nos filtros
+    const acao = filtroHistTipo.value;
+    const nome = normalizar(filtroHistNome.value.trim());
+    const lote = normalizar(filtroHistLote.value.trim());
+    const de = filtroHistDe.value; // "AAAA-MM-DD" ou vazio
+    const ate = filtroHistAte.value; // "AAAA-MM-DD" ou vazio
+    // Lista completa (registros reais + cadastros simulados da API), do mais recente para o mais antigo
+    const todos = [...lerHistorico(), ...gerarCadastrosDaApi()].sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+    // Mantém só os registros que passam em todos os filtros
+    const filtrados = todos.filter((r) => {
+        const passaAcao = acao === "todos" || r.acao === acao;
+        const passaNome = !nome || normalizar(r.nome).includes(nome);
+        const passaLote = !lote || normalizar(r.lote).includes(lote);
+        // O período compara apenas o DIA da ação (no horário local do usuário)
+        const dia = paraDataLocal(new Date(r.dataHora));
+        const passaDe = !de || dia >= de;
+        const passaAte = !ate || dia <= ate;
+        return passaAcao && passaNome && passaLote && passaDe && passaAte;
+    });
+    // Atualiza o contador e a tabela
+    contagemHistorico.textContent =
+        todos.length === 0
+            ? "Nenhum registro ainda."
+            : `Exibindo ${filtrados.length} de ${todos.length} registro(s).`;
+    desenharHistorico(filtrados, todos.length > 0);
+}
+// Desenha as linhas da tabela do histórico
+function desenharHistorico(lista, existemRegistros) {
+    // Limpa as linhas antigas
+    tabelaHistorico.innerHTML = "";
+    // Sem resultados: mostra uma linha informativa
+    if (lista.length === 0) {
+        const vazia = document.createElement("tr");
+        const celula = criarCelula(existemRegistros
+            ? "Nenhum registro corresponde aos filtros."
+            : "Nenhum medicamento foi cadastrado ou excluído ainda.");
+        celula.colSpan = 8;
+        vazia.appendChild(celula);
+        tabelaHistorico.appendChild(vazia);
+        return;
+    }
+    // Uma linha por registro
+    lista.forEach((r) => {
+        const linha = document.createElement("tr");
+        // Coluna Ação com selo colorido (reaproveita as cores: verde = cadastrado, vermelho = excluído)
+        const tdAcao = document.createElement("td");
+        const selo = document.createElement("span");
+        selo.className = r.acao === "cadastrado" ? "selo ok" : "selo vencido";
+        selo.textContent = r.acao === "cadastrado" ? "Cadastrado" : "Excluído";
+        tdAcao.appendChild(selo);
+        linha.appendChild(tdAcao);
+        // Data e hora, medicamento, lote, validade e quantidade
+        linha.appendChild(criarCelula(formatarDataHora(r.dataHora)));
+        const tdNome = criarCelula(r.nome);
+        tdNome.title = r.nome;
+        tdNome.className = "historico-nome";
+        linha.appendChild(tdNome);
+        linha.appendChild(criarCelula(r.lote));
+        linha.appendChild(criarCelula(formatarData(r.validade)));
+        linha.appendChild(criarCelula(String(r.quantidade)));
+        // Login do usuário que fez a ação
+        const tdUsuario = criarCelula(r.usuario);
+        tdUsuario.className = "historico-usuario";
+        linha.appendChild(tdUsuario);
+        // Motivo (traço nos cadastros)
+        const tdMotivo = criarCelula(r.motivo ?? "—");
+        tdMotivo.className = "historico-motivo";
+        linha.appendChild(tdMotivo);
+        tabelaHistorico.appendChild(linha);
+    });
+}
+// Abre o pop-up do histórico (já mostrando os registros)
+function abrirHistorico() {
+    fecharMenusFiltro();
+    modalHistorico.classList.add("aberto");
+    aplicarFiltroHistorico();
+    filtroHistNome.focus();
+}
+// Fecha o pop-up do histórico e devolve o foco ao botão que o abriu
+function fecharHistorico() {
+    modalHistorico.classList.remove("aberto");
+    btnHistorico.focus();
+}
+// Botão "Histórico" e botão "✕"
+btnHistorico.addEventListener("click", abrirHistorico);
+btnFecharHistorico.addEventListener("click", fecharHistorico);
+// Clicar na área escura fora da caixa também fecha
+modalHistorico.addEventListener("click", (evento) => {
+    if (evento.target === modalHistorico)
+        fecharHistorico();
+});
+// Tecla Esc fecha o pop-up do histórico
+document.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape" && modalHistorico.classList.contains("aberto"))
+        fecharHistorico();
+});
+// Qualquer mudança nos filtros atualiza a tabela na hora
+filtroHistTipo.addEventListener("change", aplicarFiltroHistorico);
+filtroHistNome.addEventListener("input", aplicarFiltroHistorico);
+filtroHistLote.addEventListener("input", aplicarFiltroHistorico);
+filtroHistDe.addEventListener("input", aplicarFiltroHistorico);
+filtroHistAte.addEventListener("input", aplicarFiltroHistorico);
+// Atalhos de período: "Hoje" (0), "7 dias" e "30 dias" preenchem os campos De e Até
+document.querySelectorAll("[data-periodo-dias]").forEach((botao) => {
+    botao.addEventListener("click", () => {
+        const dias = Number(botao.dataset.periodoDias);
+        const hoje = new Date();
+        const inicio = new Date();
+        inicio.setDate(hoje.getDate() - dias);
+        filtroHistDe.value = paraDataLocal(inicio);
+        filtroHistAte.value = paraDataLocal(hoje);
+        aplicarFiltroHistorico();
+    });
+});
+// Botão "Limpar filtros"
+btnLimparHistorico.addEventListener("click", () => {
+    filtroHistTipo.value = "todos";
+    filtroHistNome.value = "";
+    filtroHistLote.value = "";
+    filtroHistDe.value = "";
+    filtroHistAte.value = "";
+    aplicarFiltroHistorico();
+});
 // ---------- Início ----------
 // Cabeçalho da tabela fixo durante a rolagem
 fixarCabecalho();
 // Ao abrir a página, carrega a lista de medicamentos da API
 carregarCatalogo();
-export {};

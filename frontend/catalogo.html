@@ -178,7 +178,17 @@
 
     <!-- ===== COLUNA DA DIREITA: catálogo/estoque ===== -->
     <section class="coluna-direita cartao"> 
-  <h2>Catálogo de Fármacos</h2> 
+  <!-- HISTÓRICO: título do catálogo e, ao lado, o botão que abre o histórico de cadastros e exclusões -->
+  <div class="cartao-titulo">
+    <h2>Catálogo de Fármacos</h2>
+    <button type="button" id="btn-historico" class="btn-historico" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+        <path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      Histórico
+    </button>
+  </div>
 
   <div class="campo-busca">
     <svg class="icone-lupa" viewBox="0 0 24 24" aria-hidden="true">
@@ -281,6 +291,72 @@
         <button id="modal-cancelar" class="botao-secundario">Cancelar</button> 
         <button id="modal-confirmar" class="botao-perigo">Excluir</button> 
       </div>
+    </div>
+  </div>
+
+
+  <!-- HISTÓRICO: pop-up com os medicamentos cadastrados e excluídos (escondido até abrir) -->
+  <div id="modal-historico" class="modal">
+    <div class="modal-caixa modal-caixa--historico" role="dialog" aria-modal="true" aria-labelledby="historico-titulo">
+
+      <div class="historico-topo">
+        <h3 id="historico-titulo">Histórico de Medicamentos</h3>
+        <button type="button" id="historico-fechar" class="historico-fechar" aria-label="Fechar histórico" title="Fechar">✕</button>
+      </div>
+      <p class="historico-subtitulo">Medicamentos cadastrados e excluídos, com data, hora e login de quem fez a ação.</p>
+
+      <!-- Filtros: ação, nome, lote e período (De / Até) -->
+      <div class="historico-filtros">
+        <label>Ação
+          <select id="hist-filtro-tipo">
+            <option value="todos">Cadastrados e excluídos</option>
+            <option value="cadastrado">Somente cadastrados</option>
+            <option value="excluido">Somente excluídos</option>
+          </select>
+        </label>
+        <label>Medicamento
+          <input id="hist-filtro-nome" type="search" placeholder="Nome ou princípio ativo" />
+        </label>
+        <label>Lote
+          <input id="hist-filtro-lote" type="search" placeholder="Ex.: LOT-2020A01" />
+        </label>
+        <label>De
+          <input id="hist-filtro-de" type="date" />
+        </label>
+        <label>Até
+          <input id="hist-filtro-ate" type="date" />
+        </label>
+      </div>
+
+      <!-- Atalhos de período e botão para limpar os filtros -->
+      <div class="historico-atalhos">
+        <span class="historico-atalhos__rotulo">Período rápido:</span>
+        <button type="button" class="historico-atalho" data-periodo-dias="0">Hoje</button>
+        <button type="button" class="historico-atalho" data-periodo-dias="7">7 dias</button>
+        <button type="button" class="historico-atalho" data-periodo-dias="30">30 dias</button>
+        <button type="button" id="hist-limpar" class="historico-atalho historico-atalho--limpar">Limpar filtros</button>
+      </div>
+
+      <p id="historico-contagem" class="historico-contagem" aria-live="polite"></p>
+
+      <div class="historico-rolagem">
+        <table class="historico-tabela">
+          <thead>
+            <tr>
+              <th>Ação</th>
+              <th>Data e hora</th>
+              <th>Medicamento</th>
+              <th>Lote</th>
+              <th>Validade</th>
+              <th>Qtd.</th>
+              <th>Usuário (login)</th>
+              <th>Motivo</th>
+            </tr>
+          </thead>
+          <tbody id="tabela-historico"></tbody>
+        </table>
+      </div>
+
     </div>
   </div>
 
