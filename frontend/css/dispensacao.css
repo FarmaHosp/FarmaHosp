@@ -294,6 +294,14 @@ dd {
   margin: 0 0 0.25rem;
 }
 
+/* CORREÇÃO: o carrinho é uma coluna flex com altura máxima. Sem isto, quando
+   o conteúdo passa do limite, os filhos ENCOLHEM e o texto transborda por
+   cima do elemento seguinte (o aviso ficava em cima do botão "Finalizar").
+   Com flex-shrink: 0 cada bloco mantém a própria altura e o carrinho rola. */
+.carrinho > * {
+  flex-shrink: 0;
+}
+
 .carrinho label {
   display: flex;
   flex-direction: column;
@@ -451,6 +459,9 @@ dd {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1.4;
+  flex-shrink: 0;           /* não deixa o aviso ser espremido */
+  overflow-wrap: anywhere;  /* quebra textos longos sem estourar a caixa */
 }
 
 .mensagem.erro {
