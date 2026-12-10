@@ -15,6 +15,9 @@
 // ============================================================
 
 
+// ALTERAÇÃO (médico/CRM): escolhe o médico da prescrição (dados do back-end ou fictício fixo por id)
+import { escolherMedico } from "./medico.js";
+
 // CONFIGURAÇÕES
 
 
@@ -66,6 +69,10 @@ interface PrescricaoAPI {
     data_recebimento: string;
     status: string;
 
+    // ALTERAÇÃO (médico/CRM): o back-end ainda pode não enviar; por isso são opcionais
+    medico_nome?: string;
+    medico_crm?: string;
+
     // Medicamentos prescritos (usados para saber se uma dispensação foi parcial)
     medicamentos?: {
         nome_medicamento: string;
@@ -77,6 +84,10 @@ interface PrescricaoAPI {
 interface InfoPrescricao {
     setor: string;
     paciente: string;
+
+    // ALTERAÇÃO (médico/CRM)
+    medico: string;
+    crm: string;
 
     // Status da prescrição e o que foi prescrito
     status: string;
@@ -102,6 +113,10 @@ interface Dispensacao {
     setor: string;
     leito: string;
     paciente: string;
+
+    // ALTERAÇÃO (médico/CRM): fica registrado junto com a dispensação
+    medico: string;
+    crm: string;
 
     responsavel: string;
     matricula: string;
@@ -557,11 +572,22 @@ async function carregarHistorico(): Promise<void> {
                 return;
             }
 
+            // ALTERAÇÃO (médico/CRM): médico da prescrição (back-end ou fictício fixo por id)
+            const medico = escolherMedico(
+                id,
+                prescricao.medico_nome,
+                prescricao.medico_crm
+            );
+
             mapaPrescricoes.set(id, {
 
                 setor: formatarSetor(prescricao.setor),
 
                 paciente: prescricao.paciente ?? "Não informado",
+
+                medico: medico.nome,
+
+                crm: medico.crm,
 
                 status: String(prescricao.status ?? ""),
 
@@ -644,6 +670,10 @@ function agruparDispensacoes(
         // Busca paciente e setor da prescrição correspondente.
         const infoPrescricao = prescricoes.get(prescricaoId);
 
+        // ALTERAÇÃO (médico/CRM): se a prescrição não veio da API, o mesmo médico fictício
+        // (sempre o mesmo para este id) é usado, então o registro nunca fica sem médico.
+        const medicoFallback = escolherMedico(prescricaoId);
+
 
         // Converte os medicamentos da dispensação.
         const itens: ItemDispensado[] =
@@ -702,6 +732,12 @@ function agruparDispensacoes(
 
             paciente:
                 infoPrescricao?.paciente ?? "Não informado",
+
+            medico:
+                infoPrescricao?.medico ?? medicoFallback.nome,
+
+            crm:
+                infoPrescricao?.crm ?? medicoFallback.crm,
 
             responsavel:
                 registro.funcionario_nome ?? "Não informado",
@@ -849,7 +885,7 @@ function mostrarMensagemTabela(mensagem: string): void {
 
     corpo.innerHTML = `
         <tr>
-            <td colspan="8" class="mensagem-tabela">
+            <td colspan="9" class="mensagem-tabela">
                 ${escaparHTML(mensagem)}
             </td>
         </tr>
@@ -886,6 +922,8 @@ function renderizarTabela(registros: Dispensacao[]): void {
             registro.setor,
             registro.leito,
             registro.paciente,
+            registro.medico,
+            registro.crm,
             registro.responsavel,
             registro.matricula,
             ...registro.itens.map((item) => item.medicamento)
@@ -914,6 +952,17 @@ function renderizarTabela(registros: Dispensacao[]): void {
 
                 <td>
                     ${escaparHTML(registro.leito)}
+                </td>
+
+                <!-- ALTERAÇÃO (médico/CRM): nome do médico e, embaixo, o CRM -->
+                <td>
+                    <span>
+                        ${escaparHTML(registro.medico)}
+                    </span>
+
+                    <small>
+                        ${escaparHTML(registro.crm)}
+                    </small>
                 </td>
 
                 <td>
@@ -1153,6 +1202,10 @@ function pesquisarRegistros(
             registro.leito,
 
             registro.paciente,
+
+            registro.medico,
+
+            registro.crm,
 
             registro.responsavel,
 
@@ -1538,6 +1591,16 @@ function abrirDetalhes(id: number): void {
             </div>
 
             <div class="informacao">
+                <span>Médico</span>
+                <strong>${escaparHTML(registro.medico)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>CRM</span>
+                <strong>${escaparHTML(registro.crm)}</strong>
+            </div>
+
+            <div class="informacao">
                 <span>Setor</span>
                 <strong>${escaparHTML(registro.setor)}</strong>
             </div>
@@ -1684,6 +1747,10 @@ async function exportarExcel(): Promise<boolean> {
 
             "Paciente": registro.paciente,
 
+            "Médico": registro.medico,
+
+            "CRM": registro.crm,
+
             "Responsável": registro.responsavel,
 
             "Matrícula": registro.matricula,
@@ -1715,6 +1782,10 @@ async function exportarExcel(): Promise<boolean> {
                 "Leito": registro.leito,
 
                 "Paciente": registro.paciente,
+
+                "Médico": registro.medico,
+
+                "CRM": registro.crm,
 
                 "Medicamento": item.medicamento,
 
@@ -1860,6 +1931,8 @@ async function exportarPDF(): Promise<boolean> {
 
                 "Paciente",
 
+                "Médico (CRM)",
+
                 "Itens",
 
                 "Valor total",
@@ -1881,6 +1954,8 @@ async function exportarPDF(): Promise<boolean> {
                 registro.leito,
 
                 registro.paciente,
+
+                `${registro.medico} (${registro.crm})`,
 
                 String(registro.quantidadeItens),
 

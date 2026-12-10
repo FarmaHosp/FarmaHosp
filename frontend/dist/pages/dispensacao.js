@@ -157,6 +157,9 @@ const origemPrescricao = obter("prescricao-origem");
 const campoSetor = obter("setor");
 const campoLeito = obter("leito");
 const campoPaciente = obter("paciente");
+// ALTERAÇÃO (médico/CRM): campos somente leitura do médico e do CRM
+const campoMedico = obter("medico");
+const campoCrm = obter("crm");
 const avisoPrescricao = obter("aviso-prescricao");
 const listaCarrinho = obter("lista-carrinho");
 const totalEl = obter("total");
@@ -167,6 +170,9 @@ const modal = obter("modal-checkin");
 const checkinSetor = obter("checkin-setor");
 const checkinLeito = obter("checkin-leito");
 const checkinPaciente = obter("checkin-paciente");
+// ALTERAÇÃO (médico/CRM): médico e CRM no check-in
+const checkinMedico = obter("checkin-medico");
+const checkinCrm = obter("checkin-crm");
 const checkinItens = obter("checkin-itens");
 const checkinTotal = obter("checkin-total");
 const checkinErro = obter("checkin-erro");
@@ -323,6 +329,13 @@ function desenharPrescricoes() {
         const nomePaciente = document.createElement("strong");
         nomePaciente.textContent = p.paciente;
         paciente.appendChild(nomePaciente);
+        // ALTERAÇÃO (médico/CRM): médico e CRM no card da prescrição (mesma classe do paciente = mesmo visual)
+        const medico = document.createElement("p");
+        medico.className = "prescricao__paciente prescricao__medico";
+        medico.append("Médico: ");
+        const nomeMedico = document.createElement("strong");
+        nomeMedico.textContent = p.medico;
+        medico.append(nomeMedico, ` · ${p.crm}`);
         // Medicamentos prescritos
         const meds = document.createElement("ul");
         meds.className = "prescricao__meds";
@@ -336,7 +349,7 @@ function desenharPrescricoes() {
         const acao = document.createElement("span");
         acao.className = "prescricao__acao";
         acao.textContent = "Clique para dispensar →";
-        cartaoPrescricao.append(cab, local, paciente, meds, acao);
+        cartaoPrescricao.append(cab, local, paciente, medico, meds, acao); // ALTERAÇÃO (médico/CRM)
         // Se algum medicamento não tem estoque válido suficiente, o card fica amarelo e ganha o ícone de alerta
         const faltas = medicamentosCarregados ? itensComFalta(p) : [];
         if (faltas.length > 0) {
@@ -668,6 +681,8 @@ async function abrirDispensacao(p) {
     campoSetor.value = p.setorNome; // mostra o setor como o back-end informou (ex.: "UTI Adulto")
     campoLeito.value = String(p.leito);
     campoPaciente.value = p.paciente;
+    campoMedico.value = p.medico; // ALTERAÇÃO (médico/CRM)
+    campoCrm.value = p.crm; // ALTERAÇÃO (médico/CRM)
     // ALTERAÇÃO (data/hora pt-BR): "recebida em 09/12/2026 às 14:30 (há 5 min)"
     origemPrescricao.textContent = `Prescrição nº ${String(p.id).padStart(3, "0")} · recebida em ${formatarDataHora(p.recebidaEm)} (${tempoRelativo(p.recebidaEm)})${p.status === "PARCIALMENTE_DISPENSADA" ? " · parcialmente dispensada" : ""}`;
     campoBuscaVitrine.value = "";
@@ -685,6 +700,8 @@ function fecharDispensacao() {
     campoSetor.value = "";
     campoLeito.value = "";
     campoPaciente.value = "";
+    campoMedico.value = ""; // ALTERAÇÃO (médico/CRM)
+    campoCrm.value = ""; // ALTERAÇÃO (médico/CRM)
     avisoPrescricao.textContent = "";
     desenharCarrinho();
     telaDispensar.hidden = true;
@@ -717,6 +734,8 @@ function validarPrescricao() {
         leito: `Leito ${String(prescricaoAtual.leito).padStart(2, "0")}`,
         setor: prescricaoAtual.setorNome,
         paciente: prescricaoAtual.paciente,
+        medico: prescricaoAtual.medico, // ALTERAÇÃO (médico/CRM)
+        crm: prescricaoAtual.crm, // ALTERAÇÃO (médico/CRM)
         total,
         usuario,
         prescricaoId: prescricaoAtual.id,
@@ -742,6 +761,8 @@ btnFinalizar.addEventListener("click", () => {
     checkinSetor.textContent = resultado.setor;
     checkinLeito.textContent = resultado.leito;
     checkinPaciente.textContent = resultado.paciente;
+    checkinMedico.textContent = resultado.medico; // ALTERAÇÃO (médico/CRM)
+    checkinCrm.textContent = resultado.crm; // ALTERAÇÃO (médico/CRM)
     if (checkinResponsavel) {
         checkinResponsavel.textContent = `${resultado.usuario.nome} (${resultado.usuario.matricula})`;
     }

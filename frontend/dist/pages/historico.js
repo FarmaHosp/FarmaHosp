@@ -1,4 +1,3 @@
-"use strict";
 // ============================================================
 // HISTORICO.TS - FARMAHOSP
 // Histórico de dispensações com dados reais da API
@@ -14,6 +13,8 @@
 // - Menu do usuário
 // - Atualização automática ao voltar para a página
 // ============================================================
+// ALTERAÇÃO (médico/CRM): escolhe o médico da prescrição (dados do back-end ou fictício fixo por id)
+import { escolherMedico } from "./medico.js";
 // CONFIGURAÇÕES
 const HIST_API_BASE = "https://farmahosp-bh74.onrender.com";
 const URL_DISPENSACOES = `${HIST_API_BASE}/dispensacoes`;
@@ -260,9 +261,13 @@ async function carregarHistorico() {
             if (!id) {
                 return;
             }
+            // ALTERAÇÃO (médico/CRM): médico da prescrição (back-end ou fictício fixo por id)
+            const medico = escolherMedico(id, prescricao.medico_nome, prescricao.medico_crm);
             mapaPrescricoes.set(id, {
                 setor: formatarSetor(prescricao.setor),
                 paciente: prescricao.paciente ?? "Não informado",
+                medico: medico.nome,
+                crm: medico.crm,
                 status: String(prescricao.status ?? ""),
                 itens: (prescricao.medicamentos ?? []).map((item) => ({
                     nome: String(item.nome_medicamento ?? ""),
@@ -299,6 +304,9 @@ function agruparDispensacoes(dados, prescricoes) {
         const prescricaoId = Number(registro.prescricao_id);
         // Busca paciente e setor da prescrição correspondente.
         const infoPrescricao = prescricoes.get(prescricaoId);
+        // ALTERAÇÃO (médico/CRM): se a prescrição não veio da API, o mesmo médico fictício
+        // (sempre o mesmo para este id) é usado, então o registro nunca fica sem médico.
+        const medicoFallback = escolherMedico(prescricaoId);
         // Converte os medicamentos da dispensação.
         const itens = (registro.medicamentos ?? []).map((medicamento) => {
             const quantidade = converterNumero(medicamento.quantidade);
@@ -321,6 +329,8 @@ function agruparDispensacoes(dados, prescricoes) {
             setor: infoPrescricao?.setor ?? "Não informado",
             leito: formatarLeito(Number(registro.leito_id)),
             paciente: infoPrescricao?.paciente ?? "Não informado",
+            medico: infoPrescricao?.medico ?? medicoFallback.nome,
+            crm: infoPrescricao?.crm ?? medicoFallback.crm,
             responsavel: registro.funcionario_nome ?? "Não informado",
             matricula: registro.funcionario_matricula ?? "—",
             tipoMovimentacao: "Dispensação",
@@ -396,7 +406,7 @@ function mostrarMensagemTabela(mensagem) {
     }
     corpo.innerHTML = `
         <tr>
-            <td colspan="8" class="mensagem-tabela">
+            <td colspan="9" class="mensagem-tabela">
                 ${escaparHTML(mensagem)}
             </td>
         </tr>
@@ -420,6 +430,8 @@ function renderizarTabela(registros) {
             registro.setor,
             registro.leito,
             registro.paciente,
+            registro.medico,
+            registro.crm,
             registro.responsavel,
             registro.matricula,
             ...registro.itens.map((item) => item.medicamento)
@@ -446,6 +458,17 @@ function renderizarTabela(registros) {
 
                 <td>
                     ${escaparHTML(registro.leito)}
+                </td>
+
+                <!-- ALTERAÇÃO (médico/CRM): nome do médico e, embaixo, o CRM -->
+                <td>
+                    <span>
+                        ${escaparHTML(registro.medico)}
+                    </span>
+
+                    <small>
+                        ${escaparHTML(registro.crm)}
+                    </small>
                 </td>
 
                 <td>
@@ -594,6 +617,8 @@ function pesquisarRegistros(registros) {
             registro.setor,
             registro.leito,
             registro.paciente,
+            registro.medico,
+            registro.crm,
             registro.responsavel,
             registro.matricula,
             ...registro.itens.map((item) => item.medicamento),
@@ -813,6 +838,16 @@ function abrirDetalhes(id) {
             </div>
 
             <div class="informacao">
+                <span>Médico</span>
+                <strong>${escaparHTML(registro.medico)}</strong>
+            </div>
+
+            <div class="informacao">
+                <span>CRM</span>
+                <strong>${escaparHTML(registro.crm)}</strong>
+            </div>
+
+            <div class="informacao">
                 <span>Setor</span>
                 <strong>${escaparHTML(registro.setor)}</strong>
             </div>
@@ -915,6 +950,8 @@ async function exportarExcel() {
             "Setor": registro.setor,
             "Leito": registro.leito,
             "Paciente": registro.paciente,
+            "Médico": registro.medico,
+            "CRM": registro.crm,
             "Responsável": registro.responsavel,
             "Matrícula": registro.matricula,
             "Tipo de movimentação": registro.tipoMovimentacao,
@@ -931,6 +968,8 @@ async function exportarExcel() {
                 "Setor": registro.setor,
                 "Leito": registro.leito,
                 "Paciente": registro.paciente,
+                "Médico": registro.medico,
+                "CRM": registro.crm,
                 "Medicamento": item.medicamento,
                 "Lote": item.lote,
                 "Quantidade": item.quantidade,
@@ -979,6 +1018,7 @@ async function exportarPDF() {
                     "Setor",
                     "Leito",
                     "Paciente",
+                    "Médico (CRM)",
                     "Itens",
                     "Valor total",
                     "Data",
@@ -990,6 +1030,7 @@ async function exportarPDF() {
                 registro.setor,
                 registro.leito,
                 registro.paciente,
+                `${registro.medico} (${registro.crm})`,
                 String(registro.quantidadeItens),
                 formatarMoeda(registro.valorTotal),
                 formatarData(registro.dataHora),
