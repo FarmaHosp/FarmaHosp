@@ -858,7 +858,7 @@ function abrirDetalhes(id) {
             </div>
 
             <div class="informacao">
-                <span>Responsável</span>
+                <span>Responsável pela Dispensação</span>
                 <strong>${escaparHTML(registro.responsavel)}</strong>
             </div>
 
